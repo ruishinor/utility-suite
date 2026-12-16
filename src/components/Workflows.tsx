@@ -77,7 +77,7 @@ export function Workflows({ run, report }: Props) {
           {items.map((w, i) => (
             <article key={w.name} className="panel flow">
               <div className="line">
-                <span className={'tile ' + ['coral', 'green', 'blue', 'violet', 'amber'][i % 5]}>
+                <span className="tile">
                   <Workflow />
                 </span>
                 <div className="row">

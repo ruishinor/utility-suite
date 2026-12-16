@@ -28,12 +28,32 @@ import { useOfflineStatus } from './offline'
 import { stem, type DocumentSession, type WorkflowDefinition } from './model'
 type InstallEvent = Event & { prompt: () => Promise<void> }
 type Notice = { title: string; text: string }
-const route = () => location.hash.slice(1) || 'tools'
-function readTheme() {
+type ThemeMode = 'light' | 'dark' | 'system'
+type ColourPreset = 'slate' | 'burgundy'
+const modes = ['light', 'dark', 'system'] as const
+const presets = [
+  ['slate', 'Slate & Blue'],
+  ['burgundy', 'Holf Burgundy'],
+] as const
+function route() {
+  const hash = location.hash.slice(1)
+  if (!hash || hash === 'tools') return 'tools'
+  if (hash === 'workspace' || hash === 'workflows' || (hash.startsWith('tool/') && byId(hash.slice(5)))) return hash
+  return useSession.getState().pages.length ? 'workspace' : 'tools'
+}
+function readTheme(): ThemeMode {
   try {
-    return localStorage.getItem('theme') || 'system'
+    const value = localStorage.getItem('theme')
+    return value === 'light' || value === 'dark' ? value : 'system'
   } catch {
     return 'system'
+  }
+}
+function readPreset(): ColourPreset {
+  try {
+    return localStorage.getItem('colourPreset') === 'burgundy' ? 'burgundy' : 'slate'
+  } catch {
+    return 'slate'
   }
 }
 const nav = [
@@ -45,6 +65,7 @@ export function App() {
   const [view, setView] = useState(route)
   const previousView = useRef(view)
   const [theme, setTheme] = useState(readTheme)
+  const [preset, setPreset] = useState(readPreset)
   const [modal, setModal] = useState('')
   const [message, notify] = useState<Notice>()
   const [prompt, setPrompt] = useState<InstallEvent>()
@@ -65,13 +86,24 @@ export function App() {
   }
   useEffect(() => {
     document.documentElement.dataset.theme = theme
+    document.documentElement.dataset.preset = preset
+    const system = window.matchMedia('(prefers-color-scheme: dark)')
+    function updateChrome() {
+      const dark = theme === 'dark' || (theme === 'system' && system.matches)
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#141c26' : '#f1f4f7')
+    }
+    updateChrome()
+    system.addEventListener('change', updateChrome)
     try {
       localStorage.setItem('theme', theme)
+      localStorage.setItem('colourPreset', preset)
     } catch {}
-  }, [theme])
+    return () => system.removeEventListener('change', updateChrome)
+  }, [theme, preset])
   useEffect(() => {
     function sync() {
       const next = route()
+      if (location.hash && location.hash !== '#' + next) window.history.replaceState(null, '', '#' + next)
       const tool = next.split('/')[1]
       const state = useSession.getState()
       if (next.startsWith('tool/') && byId(tool) && tool !== state.tool) state.choose(tool)
@@ -264,15 +296,26 @@ export function App() {
           </nav>
           <div className="actions">
             <Menu.Root>
-              <Menu.Trigger className="icon" aria-label="Theme">
+              <Menu.Trigger className="icon" aria-label="Appearance">
                 <Theme size={20} />
               </Menu.Trigger>
               <Menu.Portal>
                 <Menu.Content className="menu" sideOffset={10} align="end">
-                  <Menu.RadioGroup value={theme} onValueChange={setTheme}>
-                    {['light', 'dark', 'system'].map((t) => (
+                  <Menu.Label className="menu-label">Colour preset</Menu.Label>
+                  <Menu.RadioGroup value={preset} aria-label="Colour preset" onValueChange={(value) => setPreset(value === 'burgundy' ? 'burgundy' : 'slate')}>
+                    {presets.map(([value, name]) => (
+                      <Menu.RadioItem key={value} value={value}>
+                        {name}
+                        <Menu.ItemIndicator><Check size={16} /></Menu.ItemIndicator>
+                      </Menu.RadioItem>
+                    ))}
+                  </Menu.RadioGroup>
+                  <Menu.Separator className="menu-separator" />
+                  <Menu.Label className="menu-label">Appearance mode</Menu.Label>
+                  <Menu.RadioGroup value={theme} aria-label="Appearance mode" onValueChange={(value) => setTheme(value === 'light' || value === 'dark' ? value : 'system')}>
+                    {modes.map((t) => (
                       <Menu.RadioItem key={t} value={t}>
-                        {t}
+                        {t[0].toUpperCase() + t.slice(1)}
                         <Menu.ItemIndicator><Check size={16} /></Menu.ItemIndicator>
                       </Menu.RadioItem>
                     ))}
@@ -413,7 +456,7 @@ export function App() {
           </p>
           <p>
             File data and history live in this tab until you clear the session or reload. Favorites,
-            theme, saved workflow settings and offline app assets can persist in this browser. Clear site
+            appearance preferences, saved workflow settings and offline app assets can persist in this browser. Clear site
             data to remove them.
           </p>
           <p>
