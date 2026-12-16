@@ -94,11 +94,11 @@ export function Workspace({ pick, clear, choose, exportFiles }: Props) {
         </a>
         <section className="empty">
           {def ? (
-            <span className={'tile ' + def.color}>
+            <span className={'tile' + (def.category === 'Images' ? ' image' : '')}>
               <def.icon size={28} />
             </span>
           ) : (
-            <span className="tile coral">
+            <span className="tile">
               <Grid2X2 />
             </span>
           )}

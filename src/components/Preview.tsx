@@ -217,7 +217,7 @@ export function Results({ split }: { split: () => void }) {
         </button>
         <button className="primary" onClick={() => download(r.blob, r.name)}>
           <Download size={18} />
-          Download<span className="download-kind" aria-hidden="true">{single ? '' : ' ZIP'}</span>
+          {single ? 'Download' : 'Download ZIP'}
         </button>
       </div>
     </Modal>

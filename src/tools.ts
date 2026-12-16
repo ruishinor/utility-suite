@@ -24,7 +24,6 @@ export type ToolDefinition = {
   title: string
   description: string
   icon: LucideIcon
-  color: string
   category: 'PDF' | 'Images'
   tags: string
 }
@@ -33,26 +32,23 @@ const tool = (
   title: string,
   description: string,
   icon: LucideIcon,
-  color: string,
   tags: string,
   category: 'PDF' | 'Images' = 'PDF',
-): ToolDefinition => ({ id, title, description, icon, color, tags, category })
+): ToolDefinition => ({ id, title, description, icon, tags, category })
 export const tools = [
   tool(
     'merge',
     'Merge PDF',
     'Combine files into one PDF',
     Merge,
-    'coral',
     'join combine attachments application submit together',
   ),
-  tool('split', 'Split PDF', 'Separate a PDF into parts', Split, 'blue', 'separate divide ranges pages'),
+  tool('split', 'Split PDF', 'Separate a PDF into parts', Split, 'separate divide ranges pages'),
   tool(
     'compress',
     'Compress PDF',
     'Reduce file size to a target',
     Minimize2,
-    'violet',
     'email small shrink optimize reduce size megabytes limit',
   ),
   tool(
@@ -60,7 +56,6 @@ export const tools = [
     'Organize PDF',
     'Reorder, rotate or delete pages',
     LayoutGrid,
-    'green',
     'arrange move sort duplicate insert pages',
   ),
   tool(
@@ -68,7 +63,6 @@ export const tools = [
     'Images to PDF',
     'Turn photos into a document',
     Images,
-    'amber',
     'pictures jpg png jpeg webp scans combine document',
     'Images',
   ),
@@ -77,7 +71,6 @@ export const tools = [
     'PDF to images',
     'Save pages as JPG, PNG or WebP',
     FileImage,
-    'pink',
     'export convert picture jpeg',
   ),
   tool(
@@ -85,7 +78,6 @@ export const tools = [
     'Extract pages',
     'Keep only the pages you need',
     FileOutput,
-    'blue',
     'select range split save',
   ),
   tool(
@@ -93,7 +85,6 @@ export const tools = [
     'Rotate PDF',
     'Turn pages in any direction',
     RotateCw,
-    'coral',
     'flip orientation landscape sideways',
   ),
   tool(
@@ -101,7 +92,6 @@ export const tools = [
     'Resize images',
     'Set a maximum width or height',
     Scaling,
-    'green',
     'dimensions scale photos pixels resolution',
     'Images',
   ),
@@ -110,7 +100,6 @@ export const tools = [
     'Compress images',
     'Make photos smaller for sharing',
     ImageDown,
-    'violet',
     'small email optimize target jpg',
     'Images',
   ),
@@ -119,17 +108,15 @@ export const tools = [
     'Convert images',
     'Switch between JPG, PNG and WebP',
     RefreshCw,
-    'amber',
     'format photo jpeg',
     'Images',
   ),
-  tool('crop', 'Crop pages', 'Trim PDF or image margins', Crop, 'blue', 'borders crop image edges'),
+  tool('crop', 'Crop pages', 'Trim PDF or image margins', Crop, 'borders crop image edges'),
   tool(
     'inspect',
     'Inspect PDF',
     'Check metadata, text and sizes',
     FileSearch,
-    'green',
     'review health author properties information privacy',
   ),
   tool(
@@ -137,7 +124,6 @@ export const tools = [
     'Remove PDF metadata',
     'Clear document properties',
     ShieldCheck,
-    'pink',
     'privacy personal author information clean',
   ),
   tool(
@@ -145,16 +131,14 @@ export const tools = [
     'Resize PDF',
     'Fit pages to A4 or Letter',
     ScanLine,
-    'violet',
     'paper size print printing normalize',
   ),
-  tool('delete', 'Delete pages', 'Remove unwanted pages', FileMinus2, 'coral', 'discard remove blank'),
+  tool('delete', 'Delete pages', 'Remove unwanted pages', FileMinus2, 'discard remove blank'),
   tool(
     'duplicate',
     'Duplicate pages',
     'Make copies within a PDF',
     CopyPlus,
-    'blue',
     'repeat clone page',
   ),
   tool(
@@ -162,7 +146,6 @@ export const tools = [
     'Remove image metadata',
     'Re-encode to clear camera details',
     ImageOff,
-    'amber',
     'exif gps camera privacy location personal',
     'Images',
   ),

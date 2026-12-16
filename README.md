@@ -4,20 +4,9 @@ Free PDF and image tools for a browser. Select files, paste a screenshot or drop
 
 FileKit runs locally with no accounts, uploads, ads, analytics, server conversion or third-party runtime requests. It is a working project name. Brand and domain availability have not been verified.
 
-## Screenshots
+## Appearance
 
-[Desktop homepage](docs/screenshots/desktop.png) · [Mobile homepage](docs/screenshots/mobile.png) · [Document workspace](docs/screenshots/workspace.png)
-
-![FileKit on desktop showing local file selection, tool search and favorite tools](docs/screenshots/desktop.png)
-
-<details>
-<summary>View the mobile layout and document workspace</summary>
-
-![FileKit on a phone with search and a two-column tool catalogue](docs/screenshots/mobile.png)
-
-![FileKit with a sample trail guide, three page thumbnails and export settings](docs/screenshots/workspace.png)
-
-</details>
+Use the Appearance menu to choose Slate & Blue (default) or Holf Burgundy, separately from System, Light or Dark mode. Preferences are saved locally when browser storage is available. Existing valid light/dark preferences are retained.
 
 ## What you can do
 

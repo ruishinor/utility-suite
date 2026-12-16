@@ -76,7 +76,7 @@ test('local processing uses only application resources and clears session downlo
     return { local: Object.entries(localStorage), session: Object.entries(sessionStorage),
       databases: dbs?.map((db) => db.name) ?? null, saved }
   })
-  expect(before.local.map(([key]) => key).sort()).toEqual(['favorites', 'theme'])
+  expect(before.local.map(([key]) => key).sort()).toEqual(['colourPreset', 'favorites', 'theme'])
   expect(before.session).toEqual([])
   if (before.databases) expect(before.databases).toEqual(['filekit-workflows'])
   expect(before.saved).toEqual([{ name: 'Synthetic workflow', version: 1, steps: [{ type: 'assemble' }] }])
@@ -112,6 +112,9 @@ test('denied local storage and IndexedDB do not prevent local workflow use', asy
     IDBFactory.prototype.open = () => { throw new DOMException('Synthetic denial', 'SecurityError') }
   })
   await page.goto('/')
+  await button(page, 'Appearance').click()
+  await page.getByRole('menuitemradio', { name: 'Holf Burgundy' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-preset', 'burgundy')
   await button(page, 'Favorite Merge PDF').click()
   await expect(page.getByText('Favorites could not be saved. Changes are temporary.')).toBeVisible()
   await page.getByRole('link', { name: 'Workflows' }).click()

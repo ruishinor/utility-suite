@@ -48,12 +48,7 @@ export function Home({
       <section className="hero">
         <h1>
           Your files. Your{' '}
-          <span>
-            tools.
-            <svg viewBox="0 0 136 13" preserveAspectRatio="none" aria-hidden="true">
-              <path fill="currentColor" d="M2 10Q48-5 129 5Q138 7 131 10Q56 5 6 13Q0 13 2 10" />
-            </svg>
-          </span>
+          <span>tools.</span>
         </h1>
         <p>Free PDF and image tools. No uploads, no sign-ups.</p>
       </section>
@@ -109,12 +104,12 @@ export function Home({
         </div>
         {favoriteWarning && <p role="status">Favorites could not be saved. Changes are temporary.</p>}
         <div className="cards">
-          {visible.map(({ id, title, description, icon: Icon, color }) => {
+          {visible.map(({ id, title, description, icon: Icon, category }) => {
             const saved = favorites.includes(id)
             return (
               <article className="card" key={id}>
                 <button className="open-tool" onClick={() => choose(id)}>
-                  <span className={'tile ' + color}>
+                  <span className={'tile' + (category === 'Images' ? ' image' : '')}>
                     <Icon size={24} />
                   </span>
                   <h3>{title}</h3>

@@ -57,7 +57,7 @@ function pageText(bytes: Uint8Array) {
 }
 async function download(page: Page) {
   const wait = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Download', exact: true }).click()
+  await page.getByRole('button', { name: /^Download(?: ZIP)?$/ }).click()
   const path = await (await wait).path()
   const bytes = readFileSync(path)
   if (bytes.subarray(0, 5).toString() === '%PDF-') checkPdf(bytes)
@@ -119,6 +119,7 @@ test('unreachable limit stays honest and split files open', async ({ page }) => 
   await expect(page.getByLabel('Maximum MB per file')).toHaveValue('0.0001')
   await button(page, 'Review export').click()
   await expect(page.getByText('Target size not reached')).toBeVisible()
+  await expect(button(page, 'Download ZIP')).toBeVisible()
   const entries = Object.values(unzipSync(await download(page)))
   expect(entries).toHaveLength(2)
   for (const file of entries) expect((await PDFDocument.load(file)).getPageCount()).toBe(1)
