@@ -1674,7 +1674,12 @@ label:not(.check, .page-select) > input, label > select { max-width: 100%; }
 .tool-operation { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 8px; color: var(--accent-ink); background: var(--accent-surface); }
 .tool-operation svg { stroke-width: 2; }
 .open-tool h3 { margin-top: 12px; }
+.card { border-color: var(--control-line); }
+.tabs button { border-color: var(--control-line); }
+.tabs button[aria-pressed='true'] { border-color: var(--ink); }
+.tabs .favorites-tab[aria-pressed='true'] { border-color: var(--favorite-ink); }
 .card:hover { background: var(--hover); }
+.star[aria-pressed='true']:hover { background: var(--favorite-surface); }
 @media (max-width: 620px) {
   .tool-symbol { height: 38px; gap: 3px; }
   .format-symbol { width: 27px; height: 33px; }
