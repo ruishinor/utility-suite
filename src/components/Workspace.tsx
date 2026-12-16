@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import { useSession } from '../state/session'
 import { byId } from '../tools'
-import { editPages, move, dimensions, bytes, stepNames, type Page } from '../model'
+import { editPages, move, dimensions, bytes, stepNames, describeExport, splitForRetry, type Page } from '../model'
 import { Preview, Results } from './Preview'
 import { ExportPanel } from './ExportPanel'
 import { Modal } from './Modal'
@@ -128,6 +128,8 @@ export function Workspace({ pick, clear, choose, exportFiles }: Props) {
     )
   const src = fileOf(current)
   const dims = dimensions(current)
+  const plan = describeExport(pages, state.settings)
+  const cannotExport = !state.name.trim() || Boolean(plan.error) || sources.some(source => source.blocked && pages.some(page => page.source === source.id))
   function reposition(from: number, to: number) {
     if (from === to || from < 0) return
     change('Move page', move(pages, from, to))
@@ -208,7 +210,7 @@ export function Workspace({ pick, clear, choose, exportFiles }: Props) {
             <Plus size={17} />
             Add files
           </button>
-          <button className="primary" onClick={exportFiles}>
+          <button className="primary" disabled={cannotExport} onClick={exportFiles}>
             Export
           </button>
         </div>
@@ -371,7 +373,10 @@ export function Workspace({ pick, clear, choose, exportFiles }: Props) {
           </div>
         </Modal>
       )}
-      {state.result && <Results split={() => choose('split')} />}
+      {state.result && <Results split={() => {
+        const current = useSession.getState()
+        current.change('Split export into single-page files', current.pages, splitForRetry(current.pages, current.settings))
+      }} />}
     </main>
   )
 }

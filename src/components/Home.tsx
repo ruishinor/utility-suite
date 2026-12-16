@@ -37,7 +37,8 @@ export function Home({
     window.addEventListener('keydown', focus)
     return () => window.removeEventListener('keydown', focus)
   }, [])
-  const visible = matchTools(query).filter(
+  const matches = matchTools(query)
+  const visible = matches.filter(
     (t) =>
       filter === 'All tools' ||
       (filter === 'Favorites' ? favorites.includes(t.id) : t.category === filter),
@@ -145,13 +146,15 @@ export function Home({
             <h3>{query ? 'No matching tools' : 'Your favorites will appear here'}</h3>
             <p>
               {query
-                ? 'Try “photos”, “merge” or “email”.'
+                ? matches.length && filter !== 'All tools'
+                  ? 'Matching tools are outside this filter. Search all tools without clearing your search.'
+                  : 'Try “photos”, “merge” or “email”.'
                 : 'Select the star on any tool to keep it handy.'}
             </p>
             <button
               className="secondary"
               onClick={() => {
-                setQuery('')
+                if (!(query && matches.length && filter !== 'All tools')) setQuery('')
                 setFilter('All tools')
               }}
             >

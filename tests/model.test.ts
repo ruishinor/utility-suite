@@ -6,6 +6,10 @@ import {
   editPages,
   move,
   pageGroups,
+  outputGroups,
+  describeExport,
+  splitForRetry,
+  originalPage,
   templates,
   workflowSchema,
   applyWorkflow,
@@ -50,6 +54,20 @@ describe('Non-destructive editing', () => {
     ])
     for (const ranges of ['1-0', '0', 'a', '3-2', '1-6', '1,,2'])
       expect(() => pageGroups(pages, { ...defaults, ranges })).toThrow()
+  })
+  it('describes output grouping and preserves range and target during split recovery', () => {
+    const settings = { ...defaults, ranges: '3,1,3', target: 0.001, compress: true, remove: true }
+    const retry = splitForRetry(pages, settings)
+    expect(retry).toMatchObject({ split: 'groups', ranges: '3;1;3', target: 0.001, compress: true, remove: true })
+    expect(outputGroups(pages, retry).map(g => g.map(p => p.index))).toEqual([[3], [1], [3]])
+    expect(splitForRetry(pages, defaults)).toMatchObject({ split: 'every', ranges: '' })
+    expect(describeExport(pages, { ...settings, format: 'png' })).toMatchObject({ count: 3, pageCount: 3, error: '' })
+    expect(describeExport(pages, { ...settings, ranges: '4' }).error).not.toBe('')
+  })
+  it('compares against original geometry without undoing source edits', () => {
+    const edited = { ...p, rotation: 90, crop: 10, paper: 'a4' as const }
+    expect(originalPage(edited)).toEqual(p)
+    expect(edited).toMatchObject({ rotation: 90, crop: 10, paper: 'a4' })
   })
   it('recognizes files independently of extensions', () => {
     expect(identify(new TextEncoder().encode('%PDF-1.7'))).toBe('pdf')
