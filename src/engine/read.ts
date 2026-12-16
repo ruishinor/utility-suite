@@ -1,5 +1,5 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist'
-import { uid, dimensions, type Page, type SourceFile, type Progress } from '../model'
+import { uid, dimensions, assertRasterBudget, type Page, type SourceFile, type Progress } from '../model'
 
 const cache = new Map<Blob, Promise<PDFDocumentProxy>>()
 function open(file: Blob) {
@@ -157,8 +157,8 @@ export async function paint(
 ) {
   const dims = dimensions(p)
   const scale = edge / Math.max(dims.width, dims.height)
-  if (!Number.isFinite(scale) || scale <= 0 || dims.width * scale * dims.height * scale > 48e6)
-    throw Error('This page needs too much memory. Reduce the output resolution.')
+  assertRasterBudget(dims.width * scale, dims.height * scale)
+  assertRasterBudget(Math.max(1, Math.round(dims.width * scale)), Math.max(1, Math.round(dims.height * scale)))
   const cropped = { ...p, paper: 'original' as const }
   const inner = dimensions(cropped)
   const ratio = Math.min(dims.width / inner.width, dims.height / inner.height) * scale

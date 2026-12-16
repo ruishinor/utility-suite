@@ -12,6 +12,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - run: node scripts/check-publication.mjs
       - run: sha256sum -c vendor/SHA256SUMS
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high

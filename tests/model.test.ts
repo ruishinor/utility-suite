@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   defaults,
+  assertRasterBudget,
   dimensions,
   editPages,
   move,
@@ -23,6 +24,14 @@ const p: Page = {
   crop: 0,
 }
 const pages = [p, { ...p, index: 2, id: 'two' }, { ...p, index: 3, id: 'three' }]
+describe('Raster allocation limit', () => {
+  it('accepts the exact limit and rejects oversized or invalid dimensions', () => {
+    expect(() => assertRasterBudget(8000, 6000)).not.toThrow()
+    for (const [w, h] of [[8001, 6000], [0, 100], [-1, 100], [Infinity, 100], [NaN, 100]]) {
+      expect(() => assertRasterBudget(w, h)).toThrow(/too much memory/)
+    }
+  })
+})
 describe('Non-destructive editing', () => {
   it('rotates a copy independently', () => {
     const [first, copy] = editPages([p], ['one'], 'duplicate')
