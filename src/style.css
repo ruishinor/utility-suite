@@ -26,6 +26,9 @@
   --accent-ink: #345b80;
   --accent-border: #54779a;
   --art-fill: #b5cce0;
+  --art-stroke: var(--accent-border);
+  --intake-surface: var(--accent-surface);
+  --intake-border: var(--accent-border);
   --favorite-ink: #805b00;
   --favorite-surface: #fff1b8;
   --pdf-fill: #b62626;
@@ -38,10 +41,13 @@
   --accent: #8b1c1c;
   --accent-on: #ffffff;
   --accent-hover: #711717;
-  --accent-surface: #f0e3e4;
+  --accent-surface: #e8edf2;
   --accent-ink: #8b1c1c;
   --accent-border: #a35b60;
-  --art-fill: #c94c4c;
+  --art-fill: #c5d0da;
+  --art-stroke: var(--control-line);
+  --intake-surface: var(--panel);
+  --intake-border: var(--control-line);
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -78,10 +84,10 @@
   --accent: #b62626;
   --accent-on: #ffffff;
   --accent-hover: #c52b2b;
-  --accent-surface: #542020;
+  --accent-surface: #1b2a3a;
   --accent-ink: #f5f8fc;
   --accent-border: #ff665e;
-  --art-fill: #802626;
+  --art-fill: #46586a;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
@@ -119,10 +125,10 @@
     --accent: #b62626;
     --accent-on: #ffffff;
     --accent-hover: #c52b2b;
-    --accent-surface: #542020;
+    --accent-surface: #1b2a3a;
     --accent-ink: #f5f8fc;
     --accent-border: #ff665e;
-    --art-fill: #802626;
+    --art-fill: #46586a;
   }
 }
 * {
@@ -422,8 +428,8 @@ nav a i {
   position: relative;
   isolation: isolate;
   border-radius: 14px;
-  border: 1.5px dashed var(--accent-border);
-  background: var(--accent-surface);
+  border: 1.5px dashed var(--intake-border);
+  background: var(--intake-surface);
   overflow: hidden;
 }
 .drop-content {
@@ -1709,7 +1715,7 @@ label:not(.check, .page-select) > input, label > select { max-width: 100%; }
   .open-tool { padding-inline: 10px; }
 }
 
-/* In dark Burgundy, red is a saturated visual accent, not low-contrast small text. */
+/* Burgundy keeps neutral surfaces in both modes; red is reserved for actions and small accents. */
 :root[data-theme='dark'][data-preset='burgundy'] .hero h1 span,
 :root[data-theme='dark'][data-preset='burgundy'] .menu [data-state='checked'] [data-state='checked'] { color: var(--accent-border); }
 :root[data-theme='dark'][data-preset='burgundy'] .tool-operation,
