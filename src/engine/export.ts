@@ -42,7 +42,16 @@ function workerJob(
       finish()
       reject(Error('The local engine stopped. Try fewer pages or reload the app.'))
     }
-    worker.postMessage(task)
+    worker.onmessageerror = () => {
+      finish()
+      reject(Error('The local engine returned an unreadable result. Try again.'))
+    }
+    try {
+      worker.postMessage(task)
+    } catch (error) {
+      finish()
+      reject(error)
+    }
   })
 }
 async function imageOutput(job: ProcessingJob, p: Page, signal: AbortSignal) {

@@ -67,7 +67,7 @@ Serve the contents of `dist/` from a static HTTPS origin or localhost. A subdire
 
 Publish the build as a unit. Revalidate the HTML, service worker and resources without content hashes. Long-lived immutable caching is appropriate for hashed assets. Keep the previous hashed assets available during deployment so existing tabs can finish their work. Close open tabs to activate a pending offline update.
 
-On the first visit allow the app to finish downloading. Look for **Ready offline** in the footer before disconnecting. Browser storage may be cleared by the user or operating system. Installation is optional. Use the browser’s install command where available or Add to Home Screen in Safari. Opening the HTML directly from disk does not support module workers.
+On the first visit allow the app to finish downloading. Look for **Ready offline** in the footer before disconnecting; the active worker checks that its expected cache resources are present. If offline setup is unavailable, check storage settings and reload while connected after saving any open work. Browser storage may be cleared by the user or operating system. Installation is optional. Use the browser’s install command where available or Add to Home Screen in Safari. Opening the HTML directly from disk does not support module workers.
 
 ## Verification
 
@@ -90,7 +90,7 @@ The automated suite uses synthetic documents, generated in memory except for a c
 - PDF metadata removal clears standard information entries except the modification date and removes catalog XMP. It cannot remove all identifying information. Cropping can leave hidden content in the file. Neither operation provides permanent redaction.
 - This release covers PDF and still images. OCR, Office conversion, editing existing PDF text, verified sanitization and a native companion remain future work.
 
-Read the [privacy and security notes](SECURITY.md) and [architecture decisions](ARCHITECTURE.md).
+Read the [privacy and security notes](SECURITY.md) and [public build notes](ARCHITECTURE.md).
 
 ## License and acknowledgments
 

@@ -21,6 +21,7 @@ export function Home({
     } catch {}
     return []
   })
+  const [favoriteWarning, setFavoriteWarning] = useState(false)
   const count = useSession((s) => s.pages.length)
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -101,6 +102,7 @@ export function Home({
             )}
           </label>
         </div>
+        {favoriteWarning && <p role="status">Favorites could not be saved. Changes are temporary.</p>}
         <div className="cards">
           {visible.map(({ id, title, description, icon: Icon, color }) => {
             const saved = favorites.includes(id)
@@ -122,7 +124,10 @@ export function Home({
                     fav(next)
                     try {
                       localStorage.setItem('favorites', JSON.stringify(next))
-                    } catch {}
+                      setFavoriteWarning(false)
+                    } catch {
+                      setFavoriteWarning(true)
+                    }
                   }}
                 >
                   <Star size={18} fill={saved ? 'currentColor' : 'none'} />

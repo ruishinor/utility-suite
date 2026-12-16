@@ -19,3 +19,7 @@ Keep document handling behind shared engines. Use the same operation for quick t
 ## Publication boundary
 
 This is a public product repository. Keep restricted research, internal architecture decisions, incident evidence and private document samples in access-restricted storage outside this checkout. Only publish approved product documentation, implementation, synthetic fixtures and necessary attribution. Do not put restricted material in commits, PRs, issues, CI logs, artifacts, screenshots, releases or deployment inputs. Before committing or publishing, run `npm run check:publication` and review staged content and build inputs; the path check is an advisory defense, not an access control or content classifier. Keep private material out of the checkout even when ignored.
+
+## Deployment control
+
+Routine changes use GitHub Actions. `vercel.json` disables automatic Git-triggered deployments; request a deliberate deployment only for an approved release or when a deployed review is necessary. Keep the current production deployment available for rollback. Do not reconnect, promote, redeploy or change provider billing as part of routine qualification.
