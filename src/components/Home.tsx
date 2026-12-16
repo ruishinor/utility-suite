@@ -26,7 +26,10 @@ export function Home({
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
     function focus(e: KeyboardEvent) {
-      if (e.key === '/' && e.target !== input.current) {
+      const target = e.target instanceof HTMLElement ? e.target : null
+      if (e.key === '/' && !e.defaultPrevented && !e.isComposing && !e.ctrlKey && !e.metaKey && !e.altKey &&
+          target?.closest('.home') && !target.closest('input,textarea,select,[contenteditable=true],[role=dialog]') &&
+          !document.querySelector('[role=dialog]')) {
         e.preventDefault()
         input.current?.focus()
       }
@@ -40,7 +43,7 @@ export function Home({
       (filter === 'Favorites' ? favorites.includes(t.id) : t.category === filter),
   )
   return (
-    <main className="shell home" tabIndex={-1}>
+    <main id="main" className="shell home" tabIndex={-1}>
       <section className="hero">
         <h1>
           Your files. Your{' '}
@@ -88,6 +91,7 @@ export function Home({
             <Search size={19} />
             <input
               aria-label="Find a tool"
+              aria-keyshortcuts="/"
               ref={input}
               placeholder="Search tools..."
               value={query}
@@ -98,7 +102,7 @@ export function Home({
                 <X size={16} />
               </button>
             ) : (
-              <kbd>/</kbd>
+              <kbd title="Search shortcut while focus is in Tools">/</kbd>
             )}
           </label>
         </div>

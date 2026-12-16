@@ -55,8 +55,11 @@ export function Workspace({ pick, clear, choose, exportFiles }: Props) {
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      const target = e.target instanceof HTMLElement ? e.target : null
       if (
-        (e.target as HTMLElement)?.closest('input,textarea,select,[role=dialog]') ||
+        e.defaultPrevented || e.isComposing || e.altKey ||
+        !target?.closest('main.work') ||
+        target.closest('input,textarea,select,[contenteditable=true],[role=dialog]') ||
         document.querySelector('[role=dialog]') ||
         !pages.length
       )
@@ -74,15 +77,17 @@ export function Workspace({ pick, clear, choose, exportFiles }: Props) {
         e.preventDefault()
         select(pages.map((p) => p.id))
       }
-      if (!cmd && e.key === 'Delete') doEdit('delete')
-      if (!cmd && e.key === 'r') doEdit('rotate')
+      if (!cmd && !e.shiftKey && !e.repeat && (e.key === 'Delete' || e.key === 'r')) {
+        e.preventDefault()
+        doEdit(e.key === 'Delete' ? 'delete' : 'rotate')
+      }
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
   if (!current)
     return (
-      <main className="shell work-empty" tabIndex={-1}>
+      <main id="main" className="shell work-empty" tabIndex={-1}>
         <a className="back" href="#tools">
           <ArrowLeft size={17} />
           All tools
@@ -156,7 +161,7 @@ export function Workspace({ pick, clear, choose, exportFiles }: Props) {
       >
         <button
           aria-label={'Page ' + (i + 1) + ' from ' + s.file.name}
-          aria-pressed={p.id === current.id}
+          aria-current={p.id === current.id ? 'true' : undefined}
           onClick={(e) => {
             if (e.shiftKey)
               select(pages.slice(Math.min(index, i), Math.max(index, i) + 1).map((p) => p.id))
@@ -168,17 +173,20 @@ export function Workspace({ pick, clear, choose, exportFiles }: Props) {
           <Preview file={s.file} page={p} image={s.kind !== 'pdf'} small />
           <b>{i + 1}</b>
         </button>
-        <input
-          type="checkbox"
-          aria-label={'Select page ' + (i + 1)}
-          checked={ids.includes(p.id)}
-          onChange={() => toggles(p.id)}
-        />
+        <label className="page-select">
+          <input
+            type="checkbox"
+            aria-label={'Select page ' + (i + 1)}
+            checked={ids.includes(p.id)}
+            onChange={() => toggles(p.id)}
+          />
+          <span>Select</span>
+        </label>
       </div>
     )
   })
   return (
-    <main className="work shell" tabIndex={-1}>
+    <main id="main" className="work shell" tabIndex={-1}>
       <div className="line wrap doc-title">
         <div className="row">
           <a aria-label="All tools" className="icon" href="#tools">
@@ -230,7 +238,7 @@ export function Workspace({ pick, clear, choose, exportFiles }: Props) {
               <Redo2 />
             </button>
             <i />
-            <button onClick={() => doEdit('rotate')}>
+            <button aria-keyshortcuts="R" onClick={() => doEdit('rotate')}>
               <RotateCw />
               Rotate
             </button>
@@ -242,7 +250,7 @@ export function Workspace({ pick, clear, choose, exportFiles }: Props) {
               <Crop />
               Crop
             </button>
-            <button disabled={ids.length === pages.length} onClick={() => doEdit('delete')}>
+            <button aria-keyshortcuts="Delete" disabled={ids.length === pages.length} onClick={() => doEdit('delete')}>
               <Trash2 />
               Delete
             </button>
@@ -279,7 +287,7 @@ export function Workspace({ pick, clear, choose, exportFiles }: Props) {
             >
               {ids.length === pages.length && pages.length > 1 ? 'Select one' : 'Select all'}
             </button>
-            <span>{ids.length} selected</span>
+            <span role="status">{ids.length} selected</span>
             <button
               className="icon"
               disabled={index === 0}

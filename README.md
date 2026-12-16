@@ -80,7 +80,7 @@ npm run e2e
 
 Install the native qpdf and Poppler command-line tools (`qpdf` and `poppler-utils` on Debian/Ubuntu; `qpdf` and `poppler` with Homebrew) and make them available on PATH before running the browser tests. The suite checks PDF downloads using native qpdf, compares extracted text using pdftotext, and uses pdfsig, pdftoppm and pdfinfo for representative signature, rendering and link checks.
 
-The automated suite uses synthetic documents, generated in memory except for a committed signed test fixture (a self-signed test certificate, with no private key or personal data). It exercises Chromium, Firefox and WebKit, including phone-sized layouts, keyboard operation, axe checks and offline processing. See [contributing](CONTRIBUTING.md) for manual release checks.
+The automated suite uses synthetic documents, generated in memory except for a committed signed test fixture (a self-signed test certificate, with no private key or personal data). It exercises Chromium, Firefox and WebKit, including narrow/landscape layouts, emulated touch where supported (and narrow-screen pointer input otherwise), keyboard navigation and editing, focus, axe checks and offline processing. These automated checks do not certify accessibility or physical-device behavior. See [contributing](CONTRIBUTING.md) for manual release checks.
 
 ## Boundaries
 
