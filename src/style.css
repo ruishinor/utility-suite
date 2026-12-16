@@ -307,7 +307,7 @@ nav a i {
   min-width: 145px;
   padding: 6px;
 }
-.menu div {
+.menu [role='menuitemradio'] {
   border-radius: 8px;
   padding: 9px;
   display: flex;
@@ -316,7 +316,7 @@ nav a i {
   text-transform: capitalize;
   font-size: 14px;
 }
-.menu div[data-highlighted] {
+.menu [role='menuitemradio'][data-highlighted] {
   background: var(--soft);
   outline: none;
 }

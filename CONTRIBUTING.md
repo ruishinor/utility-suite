@@ -26,7 +26,7 @@ Routine changes use GitHub Actions. `vercel.json` disables automatic Git-trigger
 
 ## Accessibility and device qualification
 
-Automated browser tests are a baseline, not a certification. Before a broad release, use a locally served production build or an explicitly approved deployment of the same revision. Record the revision, OS, browser, input modality, sample and outcome privately; use only synthetic or non-sensitive documents.
+Automated browser tests are a baseline, not a certification. Before a broad release, use a locally served production build or an explicitly approved deployment of the same revision. Localhost works for desktop testing; use a trusted HTTPS origin for a physical phone, including offline/PWA testing. Record the revision, OS, browser, input modality, sample and outcome privately; use only synthetic or non-sensitive documents.
 
 - On physical Android Chrome and iPhone Safari, repeat file selection from device storage, adding files, selecting and moving pages without drag, rotation, export/download/open in a PDF reader, offline reload, and installed home-screen operation. Repeat a failed input and a cancelled export. Verify clipboard intake where the OS/browser supports file paste.
 - On desktop Chrome/Edge/Firefox and macOS Safari where available, repeat keyboard-only navigation, file selection, page edits, settings, export and error recovery. Verify visible focus, no keyboard trap and meaningful focus after closing dialogs or changing views.
