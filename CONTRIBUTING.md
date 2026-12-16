@@ -4,7 +4,7 @@ Keep everyday tasks free, accessible and usable offline. Propose tools that help
 
 ## Development
 
-Use Node.js 24 and `npm ci`. Run `npm run dev` for development. Before submitting a change run `npm run format`, `npm test`, `npm run build` and `npm run e2e`. See the README for browser installation.
+Use Node.js 24 and `npm ci`. Run `npm run dev` for development. Before submitting a change run `npm run format`, `npm test`, `npm run build` and `npm run e2e`. See the README for browser and independent PDF checker installation.
 
 Keep document handling behind shared engines. Use the same operation for quick tools, workspace actions and workflows. Keep original bytes immutable. Validate imported configuration, document new formats and omit document references from shared recipes. Add tests for malformed input and the fidelity of downloaded results.
 

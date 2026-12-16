@@ -78,6 +78,8 @@ npx playwright install --with-deps chromium firefox webkit
 npm run e2e
 ```
 
+Install the native qpdf and Poppler command-line tools (`qpdf` and `poppler-utils` on Debian/Ubuntu; `qpdf` and `poppler` with Homebrew) and make them available on PATH before running the browser tests. The suite checks PDF downloads using native qpdf and compares extracted text in representative cases using pdftotext.
+
 The automated suite generates synthetic documents in memory. It exercises Chromium, Firefox and WebKit, including phone-sized layouts, keyboard operation, axe checks and offline processing. See [contributing](CONTRIBUTING.md) for manual release checks.
 
 ## Boundaries

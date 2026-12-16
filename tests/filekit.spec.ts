@@ -1,6 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
 import { PDFDocument } from 'pdf-lib'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { unzipSync } from 'fflate'
 import AxeBuilder from '@axe-core/playwright'
 
@@ -30,11 +33,37 @@ async function photo(page: Page) {
   })
   return { name: 'family.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') }
 }
+function withPdf<T>(bytes: Uint8Array, run: (path: string, folder: string) => T): T {
+  const folder = mkdtempSync(join(tmpdir(), 'filekit-synthetic-'))
+  try {
+    const path = join(folder, 'sample.pdf')
+    writeFileSync(path, bytes)
+    return run(path, folder)
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+}
+function checkPdf(bytes: Uint8Array) {
+  withPdf(bytes, (path) => execFileSync('qpdf', ['--check', path], { stdio: 'pipe' }))
+}
+function pageText(bytes: Uint8Array) {
+  return withPdf(bytes, (path) =>
+    execFileSync('pdftotext', [path, '-'], { encoding: 'utf8' })
+      .split('\f')
+      .slice(0, -1)
+      .map((text) => text.trim()),
+  )
+}
 async function download(page: Page) {
   const wait = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download', exact: true }).click()
   const path = await (await wait).path()
-  return readFileSync(path)
+  const bytes = readFileSync(path)
+  if (bytes.subarray(0, 5).toString() === '%PDF-') checkPdf(bytes)
+  else if (bytes.subarray(0, 2).toString() === 'PK')
+    for (const entry of Object.values(unzipSync(bytes)))
+      if (Buffer.from(entry.subarray(0, 5)).toString() === '%PDF-') checkPdf(entry)
+  return bytes
 }
 const input = (page: Page) => page.locator('input[type=file]').first()
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -75,6 +104,7 @@ test('mixed submission, undo, compression and text preservation', async ({ page 
   expect(pdf.getPageCount()).toBe(3)
   expect(pdf.getPage(1).getRotation().angle).toBe(90)
   expect(pdf.getPage(2).getWidth()).toBe(400)
+  expect(pageText(bytes)).toEqual(['Cover', '', 'Résumé'])
   expect(external).toEqual([])
 })
 test('unreachable limit stays honest and split files open', async ({ page }) => {
@@ -89,6 +119,7 @@ test('unreachable limit stays honest and split files open', async ({ page }) => 
   const entries = Object.values(unzipSync(await download(page)))
   expect(entries).toHaveLength(2)
   for (const file of entries) expect((await PDFDocument.load(file)).getPageCount()).toBe(1)
+  expect(entries.map((file) => pageText(file))).toEqual([['Cover'], ['Résumé']])
 })
 test('rotate a duplicate only, crop, scale and clear metadata', async ({ page }) => {
   await input(page).setInputFiles(await fixture())
@@ -251,8 +282,49 @@ test('offline reordered and duplicated PDF retains distinct page geometries', as
   await page.getByLabel('Pages to export').fill('2,1,2')
   await button(page, 'Review export').click()
   await ready(page)
-  const output = await PDFDocument.load(await download(page))
+  const bytes = await download(page)
+  const output = await PDFDocument.load(bytes)
+  expect(pageText(bytes)).toEqual(['Second page', 'First page', 'Second page'])
   expect(output.getPages().map((p) => [p.getWidth(), p.getHeight()])).toEqual([
     [500, 700], [320, 480], [500, 700],
   ])
+})
+
+test('password-protected input is rejected without losing an open document', async ({ page }) => {
+  const source = await fixture()
+  const encrypted = withPdf(source.buffer, (path, folder) => {
+    const target = join(folder, 'encrypted.pdf')
+    execFileSync('qpdf', ['--encrypt', 'synthetic-password', 'synthetic-owner', '256', '--', path, target])
+    return readFileSync(target)
+  })
+  await input(page).setInputFiles(source)
+  await expect(page.locator('.page-item')).toHaveCount(2)
+  await input(page).setInputFiles({ ...source, name: 'encrypted.pdf', buffer: encrypted })
+  await expect(page.getByText(/Password-protected PDFs cannot be opened/)).toBeVisible()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(page.locator('.page-item')).toHaveCount(2)
+  await button(page, 'Review export').click()
+  await ready(page)
+  expect(pageText(await download(page))).toEqual(['Cover', 'Résumé'])
+})
+
+test('still PNG metadata is accepted and animated images are rejected', async ({ page }) => {
+  const still = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAADHRFWHRDb21tZW50AGFjVEzG7PoNAAAAEklEQVR4nGP8z4AdMOEQH6QSAM1BAQ/oQeJvAAAAAElFTkSuQmCC', 'base64')
+  const apng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAACGFjVEwAAAACAAAAAPONk3AAAAAaZmNUTAAAAAAAAAAIAAAACAAAAAAAAAAAAAEACgAA8k66YgAAABJJREFUeJxj/M+AHTDhEB+kEgDNQQEP6EHibwAAABpmY1RMAAAAAQAAAAgAAAAIAAAAAAAAAAAAAQAKAABpPVC2AAAAGGZkQVQAAAACeJxjZGD4z4ANMGEVHbQSAMtDAQ+LnnysAAAAAElFTkSuQmCC', 'base64')
+  // Valid tEXt chunk before acTL pushes animation control beyond the initial file header.
+  const padding = Buffer.concat([Buffer.from('0000045474455874436f6d6d656e7400', 'hex'), Buffer.alloc(1100, 0x61), Buffer.from('b7f02515', 'hex')])
+  const lateAnimation = Buffer.concat([apng.subarray(0, 33), padding, apng.subarray(33)])
+  const webp = Buffer.from('UklGRsQAAABXRUJQVlA4WAoAAAACAAAABwAABwAAQU5JTQYAAAAAAAAAAABBTk1GSgAAAAAAAAAAAAcAAAcAAGQAAAJWUDggMgAAADABAJ0BKggACAABQCYloAADcAD+8ut///mwP/bz/wR6Af//0uD//pcH//S4P/SkAAAAQU5NRkYAAAAAAAAAAAAHAAAHAABkAAAAVlA4IC4AAAA0AQCdASoIAAgAAAAmJaAAA3AA/vtV4///S4P/+lwf/9Lg/9Lg//rV5Vesq6AA', 'base64')
+  await input(page).setInputFiles([
+    { name: 'still.png', mimeType: 'image/png', buffer: still },
+    { name: 'animated.png', mimeType: 'image/png', buffer: lateAnimation },
+    { name: 'animated.webp', mimeType: 'image/webp', buffer: webp },
+  ])
+  await expect(page.getByText(/Animated PNG cannot be converted/)).toBeVisible()
+  await expect(page.getByText(/Animated WebP cannot be converted/)).toBeVisible()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(page.locator('.page-item')).toHaveCount(1)
+  await button(page, 'Review export').click()
+  await ready(page)
+  expect((await PDFDocument.load(await download(page))).getPageCount()).toBe(1)
 })
