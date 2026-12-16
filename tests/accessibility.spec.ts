@@ -76,7 +76,13 @@ test('shortcuts respect focus, errors have descriptions and theme has a checked 
   await expect(privacyDialog).toBeVisible()
   await expect.poll(() => privacyDialog.evaluate(el => el.contains(document.activeElement))).toBe(true)
   await button(page, 'Close dialog').focus()
+  await page.evaluate(() => {
+    const keys: { key: string; prevented: boolean }[] = []
+    window.addEventListener('keydown', event => keys.push({ key: event.key, prevented: event.defaultPrevented }))
+    Object.assign(window, { filekitDialogKeys: keys })
+  })
   await page.keyboard.press('/')
+  expect(await page.evaluate(() => (window as unknown as { filekitDialogKeys: { key: string; prevented: boolean }[] }).filekitDialogKeys)).toContainEqual({ key: '/', prevented: true })
   await expect.poll(() => privacyDialog.evaluate(el => el.contains(document.activeElement))).toBe(true)
   await expect(page.getByRole('textbox', { name: 'Find a tool', includeHidden: true })).not.toBeFocused()
   await page.keyboard.press('Escape')
@@ -88,6 +94,8 @@ test('shortcuts respect focus, errors have descriptions and theme has a checked 
   expect(dark!.y).toBeGreaterThanOrEqual(light!.y + light!.height - 1)
   await page.getByRole('menuitemradio', { name: 'dark' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.locator('nav a[aria-current="page"]')).toHaveCSS('color', 'rgb(255, 173, 125)')
+  await expect(page.locator('nav a[aria-current="page"]')).toHaveCSS('background-color', 'rgb(50, 37, 30)')
   await audit(page)
   await input(page).setInputFiles(await fixture())
   await expect(page.locator('.page-item')).toHaveCount(2)

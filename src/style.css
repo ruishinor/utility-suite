@@ -81,12 +81,11 @@ input[type='checkbox'] {
 button,
 a {
   touch-action: manipulation;
+  /* Switch foreground, border and background together to avoid transient
+     contrast failures when a theme changes. Keep only non-color feedback. */
   transition:
-    background-color 0.15s,
-    border-color 0.15s,
     box-shadow 0.15s,
-    transform 0.15s,
-    color 0.15s;
+    transform 0.15s;
 }
 button:not(:disabled):active {
   transform: translateY(1px);

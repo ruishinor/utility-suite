@@ -26,6 +26,15 @@ export function Modal({
             e.preventDefault()
             ;(e.currentTarget as HTMLElement).focus()
           }}
+          onKeyDown={(e) => {
+            // Keep the non-editing slash shortcut from opening browser quick-find
+            // while a modal owns focus. Modified browser shortcuts and editable
+            // text are unaffected.
+            const target = e.target instanceof HTMLElement ? e.target : null
+            if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey &&
+                !target?.closest('input,textarea,select,[contenteditable=true]'))
+              e.preventDefault()
+          }}
           onCloseAutoFocus={(e) => {
             e.preventDefault()
             // A progress dialog may be replaced by a result or error dialog.
