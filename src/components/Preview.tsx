@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight, ChevronLeft, Download } from 'lucide-react'
-import { bytes, type Page } from '../model'
+import { bytes, originalPage, type Page } from '../model'
 import { outputPage, paint, closePdf } from '../engine/read'
 import { useSession } from '../state/session'
 import { download } from '../state/recipes'
@@ -75,15 +75,19 @@ export function Results({ split }: { split: () => void }) {
   const part = r?.members[member]
   const [output, setOutput] = useState<Page>()
   const [zoom, setZoom] = useState(1)
+  const editedPage = part?.pages[n - 1]
+  const before = useMemo(() => editedPage && originalPage(editedPage), [editedPage])
+  const [outputFailed, setOutputFailed] = useState(false)
   useEffect(() => {
     let active = true
     setOutput(undefined)
+    setOutputFailed(false)
     if (part)
       outputPage(part.blob, n)
         .then((page) => {
           if (active) setOutput(page)
         })
-        .catch(() => setOutput(undefined))
+        .catch(() => { if (active) setOutputFailed(true) })
     return () => {
       active = false
     }
@@ -94,14 +98,13 @@ export function Results({ split }: { split: () => void }) {
     },
     [part],
   )
-  if (!r || !part) return null
+  if (!r || !part || !before) return null
   const close = () => useSession.setState({ result: undefined })
   const group = part.pages
-  const before = group[n - 1],
-    source = sources.find((src) => src.id === before.source)!
+  const source = sources.find((src) => src.id === before.source)!
   const single = r.count === 1
   const pdf = part.blob.type === 'application/pdf'
-  const canSplit = pdf && r.unmet && group.length > 1
+  const canSplit = pdf && r.unmet && r.members.some(m => m.pages.length > 1 && m.blob.size > settings.target * 1e6)
   return (
     <Modal wide title={r.unmet ? 'Target size not reached' : 'Ready to download'} close={close}>
       <p className="filename">
@@ -140,21 +143,24 @@ export function Results({ split }: { split: () => void }) {
           {r.unmet ? 'At least one result exceeds ' : 'Within '}
           {settings.target} MB per file.{' '}
           {pdf || source.kind !== 'pdf'
-            ? 'Original size for this file was ' + bytes(part.originalSize) + '. '
+            ? (pdf ? 'Before compression, this output was ' : 'Source image size was ') + bytes(part.originalSize) + '. '
             : ''}
-          {r.unmet ? 'Try splitting the document or changing the quality setting.' : ''}
+          {r.unmet ? (canSplit ? 'Try one PDF per selected page, or change the quality setting.' : 'Change the quality setting or target, then review again.') : ''}
+          {!single && ' The limit applies to each file, not the ZIP archive.'}
         </p>
       )}
       <div className="compare">
         <div>
-          <b>Before</b>
+          <b>Original page</b>
           <div className="proof">
             <Preview file={source.file} page={before} zoom={zoom} image={source.kind !== 'pdf'} label={'Before: page ' + before.index + ' preview'} />
           </div>
         </div>
         <div>
-          <b>After</b>
+          <b>Exported page</b>
           <div className="proof">
+            {outputFailed && <p role="status">Output preview unavailable. Open the downloaded copy in a document viewer to check it.</p>}
+            {!output && !outputFailed && <p role="status">Preparing output preview…</p>}
             {output?.index === n && <Preview file={part.blob} page={output} zoom={zoom} image={!pdf} label={'After: page ' + n + ' preview'} />}
           </div>
         </div>
@@ -211,7 +217,7 @@ export function Results({ split }: { split: () => void }) {
         </button>
         <button className="primary" onClick={() => download(r.blob, r.name)}>
           <Download size={18} />
-          Download
+          Download<span className="download-kind" aria-hidden="true">{single ? '' : ' ZIP'}</span>
         </button>
       </div>
     </Modal>

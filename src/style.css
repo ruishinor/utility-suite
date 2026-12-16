@@ -1599,3 +1599,7 @@ label:not(.check, .page-select) > input, label > select { max-width: 100%; }
   .status > div { flex-basis: 100%; }
   .flow { padding: 16px; }
 }
+
+.field-hint { color: var(--muted); }
+.export-plan { padding: 8px 10px; border: 1px solid var(--control-line); border-radius: 8px; }
+.download-kind:empty { display: none; }

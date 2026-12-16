@@ -1,6 +1,6 @@
 import {
   dimensions,
-  pageGroups,
+  outputGroups,
   settingsSchema,
   stem,
   warnings,
@@ -117,8 +117,7 @@ export function validate(job: ProcessingJob) {
     )
   )
     throw Error('Pages with annotations cannot be fitted safely. Keep the original paper size.')
-  const groups = pageGroups(job.session.pages, s)
-  return s.format === 'pdf' ? groups : groups.flat().map((p) => [p])
+  return outputGroups(job.session.pages, s)
 }
 export async function runJob(
   job: ProcessingJob,
