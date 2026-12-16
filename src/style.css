@@ -379,7 +379,8 @@ nav a i {
 }
 .menu [role='menuitemradio'][data-highlighted] {
   background: var(--soft);
-  outline: none;
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 .hero {
   text-align: center;
@@ -1632,7 +1633,6 @@ label:not(.check, .page-select) > input, label > select { max-width: 100%; }
 
 .field-hint { color: var(--muted); }
 .export-plan { padding: 8px 10px; border: 1px solid var(--control-line); border-radius: 8px; }
-.download-kind:empty { display: none; }
 
 .menu [role='menuitemradio'][data-state='checked'] { color: var(--accent-ink); }
 .menu-label { padding: 6px 9px 3px; font-size: 12px; font-weight: 650; color: var(--muted); }
@@ -1640,3 +1640,5 @@ label:not(.check, .page-select) > input, label > select { max-width: 100%; }
 @media (max-width: 620px), (pointer: coarse) {
   .menu [role='menuitemradio'] { min-height: 44px; }
 }
+
+.menu { max-height: var(--radix-dropdown-menu-content-available-height); overflow-y: auto; }
