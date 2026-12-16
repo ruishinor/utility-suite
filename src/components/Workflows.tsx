@@ -52,8 +52,7 @@ export function Workflows({ run, report }: Props) {
       return
     }
     try {
-      await saveRecipe(result.data)
-      if (existing && existing !== result.data.name) await deleteRecipe(existing)
+      await saveRecipe(result.data, existing || undefined)
       setEdit(undefined)
       fail('')
       reload()

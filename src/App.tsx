@@ -24,6 +24,7 @@ import { byId } from './tools'
 import { revokeDownloads } from './state/recipes'
 import { inspect, release } from './engine/read'
 import { runJob } from './engine/export'
+import { useOfflineStatus } from './offline'
 import { stem, type DocumentSession, type WorkflowDefinition } from './model'
 type InstallEvent = Event & { prompt: () => Promise<void> }
 type Notice = { title: string; text: string }
@@ -46,7 +47,7 @@ export function App() {
   const [modal, setModal] = useState('')
   const [message, notify] = useState<Notice>()
   const [prompt, setPrompt] = useState<InstallEvent>()
-  const [offline, setOffline] = useState(false)
+  const offline = useOfflineStatus()
   const [drag, setDrag] = useState(false)
   const [busy, report] = useState<{ message: string; percent: number }>()
   const picker = useRef<HTMLInputElement>(null)
@@ -83,13 +84,6 @@ export function App() {
     }
     window.addEventListener('beforeinstallprompt', install)
     window.addEventListener('hashchange', sync)
-    if ('serviceWorker' in navigator && import.meta.env.PROD) {
-      navigator.serviceWorker
-        .register('./sw.js')
-        .then(() => navigator.serviceWorker.ready)
-        .then(() => setOffline(true))
-        .catch(() => setOffline(false))
-    }
     return () => {
       window.removeEventListener('beforeinstallprompt', install)
       window.removeEventListener('hashchange', sync)
@@ -317,9 +311,9 @@ export function App() {
           <ShieldCheck size={16} />
           Privacy &amp; local processing
         </button>
-        <button onClick={() => setModal('install')}>
+        <button onClick={() => { offline.refresh(); setModal('install') }}>
           <WifiOff size={15} />
-          {offline ? 'Ready offline' : 'Offline setup'}
+          {offline.status === 'ready' ? 'Ready offline' : offline.status === 'unavailable' ? 'Offline unavailable' : 'Offline setup'}
         </button>
         <a href="https://github.com/ruishinor/utility-suite" target="_blank" rel="noreferrer">
           Open source <ArrowRight size={15} />
@@ -376,9 +370,11 @@ export function App() {
       {modal === 'install' && (
         <Modal title="Use FileKit offline" close={() => setModal('')}>
           <p>
-            {offline
-              ? 'The app and processing engines are cached on this device. Open this address again whenever you need them.'
-              : 'Connect to the internet and keep FileKit open while your browser saves the app. Offline use requires a browser that supports service workers and enough storage.'}
+            {offline.status === 'ready'
+              ? 'The app and processing engines were found in the offline cache. Browser storage can be cleared later; check again before disconnecting.'
+              : offline.status === 'unavailable'
+                ? 'The offline cache is not ready. You can still use FileKit online. Check your browser storage settings and reload when connected; save or finish open documents first.'
+                : 'Connect to the internet and keep FileKit open while your browser saves the app. Offline use requires a browser that supports service workers and enough storage.'}
           </p>
           <h3>Install on your device</h3>
           <p>

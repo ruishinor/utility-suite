@@ -13,3 +13,5 @@ Use the latest build on a trusted HTTPS origin. A host supplies the code that re
 ## Reporting a problem
 
 Use private vulnerability reporting on the repository if enabled. Otherwise contact the maintainer privately before disclosing details. Include your browser version, operating system, build identifier, operation and a minimal synthetic example. Keep confidential documents, screenshots, paths and personal data out of issue reports.
+
+Offline readiness checks the active worker's expected cache inventory; it is not a guarantee against later browser eviction. A waiting update does not force an open tab to reload. Save or finish your documents before closing tabs to activate an update. Workflow renames use a single local transaction; failed writes do not intentionally replace the old workflow. Storage-denied preferences may be temporary.
