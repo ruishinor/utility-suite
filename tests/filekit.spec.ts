@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { PDFDocument, PDFString, degrees } from 'pdf-lib'
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { unzipSync } from 'fflate'
@@ -532,4 +533,61 @@ test('search can broaden a category without discarding the query', async ({ page
   await button(page, 'Show all tools').click()
   await expect(search).toHaveValue('merge pdf')
   await expect(page.getByRole('button', { name: /^Merge PDF/ })).toBeVisible()
+})
+
+
+// Independent upstream test inputs, pinned to an exact public Git revision and
+// checked against Git blob IDs. Fetched by the test runner, never by FileKit.
+// No third-party document is bundled in the application or committed here.
+const upstream = 'https://raw.githubusercontent.com/qpdf/qpdf/004d625cca66c7686d732b153e8f116c84753b02/'
+async function upstreamFixture(path: string, sha: string) {
+  const response = await fetch(upstream + path, { signal: AbortSignal.timeout(15000) })
+  if (!response.ok) throw Error('Could not retrieve pinned upstream fixture: ' + response.status)
+  const data = Buffer.from(await response.arrayBuffer())
+  const actual = createHash('sha1').update('blob ' + data.length + '\0').update(data).digest('hex')
+  if (actual !== sha) throw Error('Upstream fixture integrity check failed.')
+  return data
+}
+function rasterPage(bytes: Uint8Array, n: number) {
+  return withPdf(bytes, (path, folder) => {
+    const target = join(folder, 'page')
+    execFileSync('pdftoppm', ['-r', '36', '-cropbox', '-f', String(n), '-l', String(n), '-singlefile', path, target])
+    return readFileSync(target + '.ppm')
+  })
+}
+
+test('independently authored PDF examples preserve selected content and rendering', async ({ page }) => {
+  const sources = await Promise.all([
+    upstreamFixture('examples/qtest/pdf-split-pages/in.pdf', '4ac18ed6583fca54b41a08ba481795f7a4752a8f'),
+    upstreamFixture('examples/qtest/invert-images/in.pdf', '30a164943d1af9eb706732f32b34ebfffc7b842c'),
+    upstreamFixture('qpdf/qtest/qpdf/11-pages-with-labels.pdf', '962b1b0e57954e198a3d78385952ec1a104d4698'),
+  ])
+  for (const source of sources) checkPdf(source)
+  const text = sources.map(pageText)
+  expect(text.map(pages => pages.length)).toEqual([2, 2, 11])
+  await input(page).setInputFiles(sources.map((buffer, index) => ({
+    name: 'upstream-example-' + (index + 1) + '.pdf', mimeType: 'application/pdf', buffer,
+  })))
+  await expect(page.locator('.page-item')).toHaveCount(15)
+  await page.getByRole('textbox', { name: 'Pages to export', exact: true }).fill('2,3,4,15,1')
+  await button(page, 'Review export').click()
+  await ready(page)
+  const result = await download(page)
+  expect(pageText(result)).toEqual([text[0][1], text[1][0], text[1][1], text[2][10], text[0][0]])
+  const order = [[0, 2], [1, 1], [1, 2], [2, 11], [0, 1]]
+  for (const [index, [source, n]] of order.entries()) {
+    expect(rasterPage(result, index + 1).equals(rasterPage(sources[source], n))).toBe(true)
+  }
+})
+
+test('independently authored PNG converts locally without changing dimensions', async ({ page }) => {
+  const buffer = await upstreamFixture('examples/qtest/attach-file/potato.png', 'da425324abe1f4a4aed8d6dee339d681e3381516')
+  await input(page).setInputFiles({ name: 'upstream-image.png', mimeType: 'image/png', buffer })
+  await expect(page.locator('.page-item')).toHaveCount(1)
+  await page.getByLabel('Output format').selectOption('png')
+  await button(page, 'Review export').click()
+  await ready(page)
+  const output = await download(page)
+  expect(output.subarray(0, 8).equals(buffer.subarray(0, 8))).toBe(true)
+  expect([output.readUInt32BE(16), output.readUInt32BE(20)]).toEqual([buffer.readUInt32BE(16), buffer.readUInt32BE(20)])
 })

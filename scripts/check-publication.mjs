@@ -6,10 +6,11 @@ const paths = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--
   encoding: 'utf8',
 }).split('\0').filter(Boolean)
 const restricted = /(^|\/)(research|private|confidential|internal|audits|evidence|transcripts)(\/|$)/i
+const generated = /^(?:dist|release-output|node_modules|test-results|playwright-report|coverage)\//i
 const screenshots = new Set(['docs/screenshots/desktop.png', 'docs/screenshots/mobile.png', 'docs/screenshots/workspace.png'])
 const staticFiles = new Set(['filekit.svg', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest', 'pdfjs'])
 if (
-  paths.some((path) => restricted.test(path) || (path.startsWith('docs/') && !screenshots.has(path))) ||
+  paths.some((path) => restricted.test(path) || generated.test(path) || (path.startsWith('docs/') && !screenshots.has(path))) ||
   readdirSync('public').some((name) => !staticFiles.has(name)) ||
   paths.some((path) => path.startsWith('public/') && !['public/filekit.svg', 'public/icon-192.png', 'public/icon-512.png', 'public/manifest.webmanifest'].includes(path))
 ) {

@@ -16,3 +16,6 @@ public/pdfjs/
 /docs/research/
 /docs/internal/
 /docs/private/
+
+# Generated local release candidates; never commit release archives.
+/release-output/
