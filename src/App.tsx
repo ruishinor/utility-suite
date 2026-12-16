@@ -4,6 +4,7 @@ import {
   Sun,
   Moon,
   Monitor,
+  ChevronDown,
   Download,
   AppWindow,
   Grid2X2,
@@ -66,6 +67,7 @@ export function App() {
   const previousView = useRef(view)
   const [theme, setTheme] = useState(readTheme)
   const [preset, setPreset] = useState(readPreset)
+  const [appearanceWarning, setAppearanceWarning] = useState(false)
   const [modal, setModal] = useState('')
   const [message, notify] = useState<Notice>()
   const [prompt, setPrompt] = useState<InstallEvent>()
@@ -90,14 +92,17 @@ export function App() {
     const system = window.matchMedia('(prefers-color-scheme: dark)')
     function updateChrome() {
       const dark = theme === 'dark' || (theme === 'system' && system.matches)
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#141c26' : '#f1f4f7')
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#101821' : '#f1f4f7')
     }
     updateChrome()
     system.addEventListener('change', updateChrome)
     try {
       localStorage.setItem('theme', theme)
       localStorage.setItem('colourPreset', preset)
-    } catch {}
+      setAppearanceWarning(false)
+    } catch {
+      setAppearanceWarning(true)
+    }
     return () => system.removeEventListener('change', updateChrome)
   }, [theme, preset])
   useEffect(() => {
@@ -296,8 +301,11 @@ export function App() {
           </nav>
           <div className="actions">
             <Menu.Root>
-              <Menu.Trigger className="icon" aria-label="Appearance">
-                <Theme size={20} />
+              <Menu.Trigger className="secondary appearance-trigger" aria-label="Appearance" title="Choose colour preset and light or dark mode">
+                <Theme size={17} aria-hidden="true" />
+                <span>Appearance</span>
+                <span className={'preset-swatch ' + preset} aria-hidden="true" />
+                <ChevronDown size={15} aria-hidden="true" />
               </Menu.Trigger>
               <Menu.Portal>
                 <Menu.Content className="menu" sideOffset={10} align="end">
@@ -305,7 +313,7 @@ export function App() {
                   <Menu.RadioGroup value={preset} aria-label="Colour preset" onValueChange={(value) => setPreset(value === 'burgundy' ? 'burgundy' : 'slate')}>
                     {presets.map(([value, name]) => (
                       <Menu.RadioItem key={value} value={value}>
-                        {name}
+                        <span className="preset-option"><span className={'preset-swatch ' + value} aria-hidden="true" />{name}</span>
                         <Menu.ItemIndicator><Check size={16} /></Menu.ItemIndicator>
                       </Menu.RadioItem>
                     ))}
@@ -320,12 +328,13 @@ export function App() {
                       </Menu.RadioItem>
                     ))}
                   </Menu.RadioGroup>
+                  {appearanceWarning && <Menu.Label className="menu-label appearance-warning">Browser storage unavailable. Changes are temporary.</Menu.Label>}
                 </Menu.Content>
               </Menu.Portal>
             </Menu.Root>
-            <button className="secondary install" onClick={() => setModal('install')}>
-              <Download size={17} />
-              Install app
+            <button className="secondary install" aria-label="Install app" title="Install app" onClick={() => setModal('install')}>
+              <Download size={17} aria-hidden="true" />
+              <span>Install app</span>
             </button>
           </div>
         </div>
