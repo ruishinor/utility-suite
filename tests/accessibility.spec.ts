@@ -72,9 +72,13 @@ test('shortcuts respect focus, errors have descriptions and theme has a checked 
   const privacy = button(page, 'Privacy & local processing')
   await privacy.focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('dialog')).toBeFocused()
+  const privacyDialog = page.getByRole('dialog')
+  await expect(privacyDialog).toBeVisible()
+  await expect.poll(() => privacyDialog.evaluate(el => el.contains(document.activeElement))).toBe(true)
+  await button(page, 'Close dialog').focus()
   await page.keyboard.press('/')
-  await expect(page.getByRole('dialog')).toBeFocused()
+  await expect.poll(() => privacyDialog.evaluate(el => el.contains(document.activeElement))).toBe(true)
+  await expect(page.getByRole('textbox', { name: 'Find a tool', includeHidden: true })).not.toBeFocused()
   await page.keyboard.press('Escape')
   await expect(privacy).toBeFocused()
   await button(page, 'Theme').click()
@@ -130,9 +134,20 @@ test('narrow and landscape layouts retain controls and dialog access', async ({ 
 
 test.describe('touch input emulation', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
-  test('select and move pages without dragging; download reordered PDF', async ({ page }) => {
+  test('select and move pages without dragging; use touch where supported', async ({ page, browserName }) => {
     await page.goto('/')
-    expect(await page.evaluate(() => navigator.maxTouchPoints)).toBeGreaterThan(0)
+    const touch = await page.evaluate(() => navigator.maxTouchPoints > 0)
+    // The hosted Linux Firefox/WebKit engines may not expose touch hardware.
+    // Require real emulated touch events in Chromium; retain the same control
+    // geometry, selection, reorder and output checks in every engine.
+    if (browserName === 'chromium') expect(touch).toBe(true)
+    test.info().annotations.push({ type: 'input modality', description: touch ? 'emulated touch' : 'narrow-screen pointer' })
+    await page.evaluate(() => {
+      const events: string[] = []
+      window.addEventListener('pointerdown', event => events.push(event.pointerType))
+      Object.assign(window, { filekitTestPointerTypes: events })
+    })
+    const activate = (locator: Locator) => touch ? locator.tap() : locator.click()
     await input(page).setInputFiles(await fixture())
     await expect(page.locator('.page-item')).toHaveCount(2)
     const first = page.getByRole('checkbox', { name: 'Select page 1', exact: true })
@@ -142,16 +157,18 @@ test.describe('touch input emulation', () => {
     expect(box!.height).toBeGreaterThanOrEqual(44)
     const thumb = await button(page, 'Page 2 from synthetic-pages.pdf').boundingBox()
     expect(box!.y).toBeGreaterThanOrEqual(thumb!.y + thumb!.height - 1)
-    await target.tap()
+    await activate(target)
+    const pointerTypes = await page.evaluate(() => (window as unknown as { filekitTestPointerTypes: string[] }).filekitTestPointerTypes)
+    expect(pointerTypes).toContain(touch ? 'touch' : 'mouse')
     await expect(first).toBeChecked()
     await expect(second).toBeChecked()
     await expect(page.getByRole('status').filter({ hasText: '2 selected' })).toBeVisible()
-    await button(page, 'Page 2 from synthetic-pages.pdf').tap()
-    await button(page, 'Move page earlier').tap()
-    await button(page, 'Review export').tap()
+    await activate(button(page, 'Page 2 from synthetic-pages.pdf'))
+    await activate(button(page, 'Move page earlier'))
+    await activate(button(page, 'Review export'))
     await expect(page.getByRole('dialog', { name: 'Ready to download' })).toBeVisible()
     const download = page.waitForEvent('download')
-    await button(page, 'Download').tap()
+    await activate(button(page, 'Download'))
     const output = await PDFDocument.load(readFileSync(await (await download).path()))
     expect(output.getPages().map(p => p.getWidth())).toEqual([450, 300])
   })
