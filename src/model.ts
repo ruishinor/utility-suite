@@ -91,6 +91,30 @@ export function pageGroups(pages: Page[], settings: Settings) {
   )
   return split === 'groups' ? groups : [groups.flat()]
 }
+// Shared grouping contract for the UI and processing engine.
+export function outputGroups(pages: Page[], settings: Settings) {
+  const groups = pageGroups(pages, settings)
+  return settings.format === 'pdf' ? groups : groups.flat().map((page) => [page])
+}
+export function describeExport(pages: Page[], settings: Settings) {
+  try {
+    const groups = outputGroups(pages, settings)
+    return { groups, count: groups.length, pageCount: groups.reduce((n, group) => n + group.length, 0), error: '' }
+  } catch (error) {
+    return { groups: [], count: 0, pageCount: 0, error: error instanceof Error ? error.message : 'Check the page range.' }
+  }
+}
+// Recovery from an unmet PDF size target must preserve the selected content,
+// order, repeated pages and all other export settings.
+export function splitForRetry(pages: Page[], settings: Settings): Settings {
+  const positions = new Map(pages.map((page, index) => [page.id, index + 1]))
+  const order = pageGroups(pages, settings).flat().map((page) => positions.get(page.id)!)
+  const allInOrder = order.length === pages.length && order.every((position, index) => position === index + 1)
+  return { ...settings, split: allInOrder ? 'every' : 'groups', ranges: allInOrder ? '' : order.join(';') }
+}
+export function originalPage(page: Page): Page {
+  return { ...page, rotation: 0, crop: 0, paper: 'original' }
+}
 export function dimensions(p: Page) {
   const w = p.width * (1 - p.crop / 50),
     h = p.height * (1 - p.crop / 50)

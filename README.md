@@ -26,11 +26,11 @@ FileKit runs locally with no accounts, uploads, ads, analytics, server conversio
 - **Export** — Merge, split or extract pages, remove supported metadata, create PDF or image copies, resize images and try a target size. Review multi-file results individually or download a ZIP.
 - **Workflows** — Use one of five templates or build your own ordered steps. Importing JSON opens an editor. Review the settings before saving or running. The default output is a single PDF unless an image output step is present.
 
-For example, open a CV and two phone photos. Select the page you want to move, then use the arrow buttons or drag it to its new position. Choose **Compress to a target**, enter the portal limit and select **Review export**. Check the text and photos side by side. If the best result exceeds the limit, try splitting the document.
+For example, open a CV and two phone photos. Select the page you want to move, then use the arrow buttons or drag it to its new position. Choose **Compress to a target**, enter the portal limit and select **Review export**. Check the text and photos side by side. If the best result exceeds the limit, try splitting the selected pages into separate PDFs or changing the quality setting. Splitting from the result keeps your selected page order, compression target and other export settings. The ZIP archive itself may exceed the per-file limit.
 
 ### Page ranges and keyboard shortcuts
 
-Page numbers refer to the current order, starting at 1. Enter `1,3-5` to keep those four pages. Choose **Custom groups** and enter `1-3;4,6;5` to make three documents.
+Page numbers refer to the current order, starting at 1. Enter `1,3-5` to keep those four pages. Choose **Custom groups** and enter `1-3;4,6;5` to make three documents. The export summary shows the number of output pages and files before processing; invalid ranges are flagged next to the field. The comparison shows the original page (before FileKit edits) beside the exported page.
 
 | Action | Shortcut |
 | --- | --- |

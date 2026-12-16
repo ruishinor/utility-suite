@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowRight, ShieldCheck } from 'lucide-react'
-import { bytes, warnings, editPages, type Settings } from '../model'
+import { bytes, warnings, editPages, describeExport, type Settings } from '../model'
 import { useSession } from '../state/session'
 import { byId, tools } from '../tools'
 export function ExportPanel({ choose, run }: { choose: (id: string) => void; run: () => void }) {
@@ -12,6 +12,7 @@ export function ExportPanel({ choose, run }: { choose: (id: string) => void; run
   const current = pages.find((p) => p.id === ids.at(-1)) ?? pages[0]
   const imageOnly = active.every((f) => f.kind !== 'pdf')
   const blocked = active.find((source) => source.blocked)
+  const plan = describeExport(pages, s)
   const hasPersonal = active.some((f) => f.properties.Author || f.properties.Creator)
   const mixedSizes = new Set(pages.map((p) => p.width + 'x' + p.height)).size > 1
   const suggest = imageOnly
@@ -29,7 +30,7 @@ export function ExportPanel({ choose, run }: { choose: (id: string) => void; run
     <aside className="panel export">
       <div className="line section-tabs">
         <button aria-pressed={!inspect} onClick={() => tab(false)}>
-          Export
+          Settings
         </button>
         <button aria-pressed={inspect} onClick={() => tab(true)}>
           Inspect
@@ -195,10 +196,17 @@ export function ExportPanel({ choose, run }: { choose: (id: string) => void; run
                 {s.split === 'groups' ? 'Groups separated by semicolons' : 'Pages to export'}
                 <input
                   placeholder={s.split === 'groups' ? '1-3; 4,6; 5' : 'All pages'}
+                  aria-invalid={Boolean(plan.error)}
+                  aria-describedby="range-help"
                   value={s.ranges}
                   onChange={(e) => patch({ ranges: e.target.value })}
                 />
               </label>
+              <p id="range-help" className={plan.error ? 'warning' : 'field-hint'}>
+                {plan.error || (s.split === 'groups'
+                  ? 'Separate output files with semicolons. Example: 1-3; 4,6.'
+                  : 'Use current page numbers, for example 1,3-5. Blank means all pages.')}
+              </p>
               {s.split === 'none' && (
                 <button
                   className="small-link"
@@ -210,6 +218,11 @@ export function ExportPanel({ choose, run }: { choose: (id: string) => void; run
                   }
                 >
                   Use selected pages
+                </button>
+              )}
+              {s.ranges && s.split === 'none' && (
+                <button className="small-link" type="button" onClick={() => patch({ ranges: '' })}>
+                  Use all pages
                 </button>
               )}
             </div>
@@ -268,7 +281,13 @@ export function ExportPanel({ choose, run }: { choose: (id: string) => void; run
             </div>
           )}
           {blocked && <p className="warning">{blocked.blocked}</p>}
-          <button className="primary" disabled={!!blocked || !state.name.trim()} onClick={run}>
+          {!plan.error && (
+            <p className="export-plan" role="status">
+              {plan.pageCount} {plan.pageCount === 1 ? 'page' : 'pages'} · {plan.count} {plan.count === 1 ? 'file' : 'files'}
+              {plan.count > 1 ? ' · ZIP download' : ''}
+            </p>
+          )}
+          <button className="primary" disabled={!!blocked || !state.name.trim() || Boolean(plan.error)} onClick={run}>
             Review export <ArrowRight size={18} />
           </button>
           <small>
