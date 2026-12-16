@@ -372,7 +372,7 @@ export function App() {
         <Home go={go} choose={choose} pick={pick} />
       )}
       <footer className="shell product-footer">
-        <div className="footer-utilities" aria-label="Product information">
+        <div className="footer-utilities">
           <button onClick={() => setModal('faq')}>FAQ</button>
           <button onClick={() => setModal('privacy')}>
             <ShieldCheck size={16} />
