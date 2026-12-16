@@ -1,0 +1,426 @@
+import { useEffect, useState, useRef } from 'react'
+import {
+  Blocks,
+  Sun,
+  Moon,
+  Monitor,
+  Download,
+  AppWindow,
+  Grid2X2,
+  ShieldCheck,
+  Check,
+  Upload,
+  ArrowRight,
+  FolderOpen,
+  WifiOff,
+} from 'lucide-react'
+import * as Menu from '@radix-ui/react-dropdown-menu'
+import { Home } from './components/Home'
+import { Workspace } from './components/Workspace'
+import { Workflows } from './components/Workflows'
+import { Modal } from './components/Modal'
+import { useSession } from './state/session'
+import { byId } from './tools'
+import { revokeDownloads } from './state/recipes'
+import { inspect, release } from './engine/read'
+import { runJob } from './engine/export'
+import { stem, type DocumentSession, type WorkflowDefinition } from './model'
+type InstallEvent = Event & { prompt: () => Promise<void> }
+type Notice = { title: string; text: string }
+const route = () => location.hash.slice(1) || 'tools'
+function readTheme() {
+  try {
+    return localStorage.getItem('theme') || 'system'
+  } catch {
+    return 'system'
+  }
+}
+const nav = [
+  ['tools', 'Tools', Grid2X2],
+  ['workspace', 'Workspace', AppWindow],
+  ['workflows', 'Workflows', Blocks],
+] as const
+export function App() {
+  const [view, setView] = useState(route)
+  const [theme, setTheme] = useState(readTheme)
+  const [modal, setModal] = useState('')
+  const [message, notify] = useState<Notice>()
+  const [prompt, setPrompt] = useState<InstallEvent>()
+  const [offline, setOffline] = useState(false)
+  const [drag, setDrag] = useState(false)
+  const [busy, report] = useState<{ message: string; percent: number }>()
+  const picker = useRef<HTMLInputElement>(null)
+  const controller = useRef<AbortController | null>(null)
+  const s = useSession()
+  function go(next: string) {
+    location.hash = next
+    setView(next)
+    window.scrollTo(0, 0)
+  }
+  function choose(id: string, workflow?: WorkflowDefinition) {
+    s.choose(id, workflow)
+    go(id === 'workflow' || id === 'workspace' ? 'workspace' : 'tool/' + id)
+  }
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    try {
+      localStorage.setItem('theme', theme)
+    } catch {}
+  }, [theme])
+  useEffect(() => {
+    function sync() {
+      const next = route()
+      const tool = next.split('/')[1]
+      const state = useSession.getState()
+      if (next.startsWith('tool/') && byId(tool) && tool !== state.tool) state.choose(tool)
+      setView(next)
+      window.scrollTo(0, 0)
+    }
+    sync()
+    function install(e: Event) {
+      e.preventDefault()
+      setPrompt(e as InstallEvent)
+    }
+    window.addEventListener('beforeinstallprompt', install)
+    window.addEventListener('hashchange', sync)
+    if ('serviceWorker' in navigator && import.meta.env.PROD) {
+      navigator.serviceWorker
+        .register('./sw.js')
+        .then(() => navigator.serviceWorker.ready)
+        .then(() => setOffline(true))
+        .catch(() => setOffline(false))
+    }
+    return () => {
+      window.removeEventListener('beforeinstallprompt', install)
+      window.removeEventListener('hashchange', sync)
+    }
+  }, [])
+  useEffect(() => {
+    const before = (e: BeforeUnloadEvent) => {
+      if (useSession.getState().pages.length) {
+        e.preventDefault()
+        e.returnValue = true
+      }
+    }
+    window.addEventListener('beforeunload', before)
+    return () => window.removeEventListener('beforeunload', before)
+  }, [])
+  async function work(
+    job: (signal: AbortSignal, progress: (message: string, n: number) => void) => Promise<void>,
+  ) {
+    if (controller.current) return
+    const abort = new AbortController()
+    controller.current = abort
+    const progress = (message: string, percent: number) => {
+      if (!abort.signal.aborted) report({ message, percent })
+    }
+    progress('Reading files', 1)
+    try {
+      // A terminated PDF.js worker can leave an in-flight read pending.
+      // Release the UI on cancellation without waiting for a worker reply.
+      const cancelled = new Promise<never>((_, reject) => {
+        abort.signal.addEventListener('abort', () => reject(abort.signal.reason), { once: true })
+      })
+      await Promise.race([job(abort.signal, progress), cancelled])
+    } catch (e) {
+      if (!abort.signal.aborted)
+        notify({
+          title: 'Unable to finish',
+          text: e instanceof Error ? e.message : 'Try a smaller file.',
+        })
+    } finally {
+      controller.current = null
+      report(undefined)
+      const session = useSession.getState()
+      release([...session.sources.map((f) => f.file), ...(session.result ? [session.result.blob] : [])])
+    }
+  }
+  function intake(files: File[]) {
+    if (!files.length || modal || message || document.querySelector('[role=dialog]')) return
+    const home = view === 'tools' || view === 'workflows'
+    void work(async (signal, progress) => {
+      const doc: DocumentSession = { sources: [], pages: [] },
+        errors: string[] = []
+      for (const [i, file] of files.entries()) {
+        signal.throwIfAborted()
+        progress('Opening file ' + (i + 1) + ' of ' + files.length, Math.floor((100 * i) / files.length))
+        try {
+          const { source, pages } = await inspect(file, signal, progress)
+          if (!home && byId(s.tool)?.category === 'Images' && source.kind === 'pdf')
+            throw Error('Select an image here. Use PDF to images to convert PDFs.')
+          doc.sources.push(source)
+          doc.pages.push(...pages)
+        } catch (e) {
+          errors.push(
+            'File ' + (i + 1) + ' — ' + (e instanceof Error ? e.message : 'Could not read this file.'),
+          )
+        }
+      }
+      signal.throwIfAborted()
+      if (doc.pages.length) {
+        if (home && (!s.pages.length || s.tool !== 'workspace')) s.choose('workspace')
+        s.add(doc)
+        if (!s.name)
+          useSession.setState({
+            name: doc.sources.length > 1 ? 'Combined' : stem(doc.sources[0].file.name) + '-edited',
+          })
+        if (home) go('workspace')
+      }
+      if (errors.length)
+        notify({
+          title: doc.pages.length ? 'Some files were skipped' : 'Could not open files',
+          text: errors.join('\n'),
+        })
+    })
+  }
+  useEffect(() => {
+    function drop(e: DragEvent) {
+      if (e.dataTransfer?.types.includes('Files')) {
+        e.preventDefault()
+        setDrag(false)
+        intake(Array.from(e.dataTransfer.files))
+      }
+    }
+    function over(e: DragEvent) {
+      if (e.dataTransfer?.types.includes('Files') && !modal && !busy) {
+        e.preventDefault()
+        setDrag(true)
+      }
+    }
+    function leave(e: DragEvent) {
+      if (!e.relatedTarget) setDrag(false)
+    }
+    function paste(e: ClipboardEvent) {
+      if (e.clipboardData?.files.length) intake(Array.from(e.clipboardData.files))
+    }
+    window.addEventListener('drop', drop)
+    window.addEventListener('dragover', over)
+    window.addEventListener('dragleave', leave)
+    window.addEventListener('paste', paste)
+    return () => {
+      window.removeEventListener('drop', drop)
+      window.removeEventListener('dragover', over)
+      window.removeEventListener('dragleave', leave)
+      window.removeEventListener('paste', paste)
+    }
+  })
+  function pick() {
+    picker.current?.click()
+  }
+  function exportFiles() {
+    void work(async (signal, progress) => {
+      const result = await runJob(
+        { session: { pages: s.pages, sources: s.sources }, settings: s.settings, name: s.name },
+        signal,
+        progress,
+      )
+      signal.throwIfAborted()
+      useSession.setState({ result })
+    })
+  }
+  useEffect(() => {
+    if (view.startsWith('tool/') && s.pages.length && view !== 'tool/' + s.tool) {
+      const next = byId(s.tool) ? 'tool/' + s.tool : 'workspace'
+      window.history.replaceState(null, '', '#' + next)
+      setView(next)
+    }
+  }, [s.tool])
+  const workspace = view === 'workspace' || view.startsWith('tool/')
+  const Theme = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor
+  return (
+    <>
+      <a
+        href="#main"
+        className="skip"
+        onClick={(e) => {
+          e.preventDefault()
+          document.querySelector('main')?.focus()
+        }}
+      >
+        Skip to content
+      </a>
+      <header className="site-head">
+        <div className="shell top">
+          <a href="#tools" className="brand">
+            <img src="./filekit.svg" alt="" width="41" height="41" />
+            FileKit
+          </a>
+          <nav aria-label="Main">
+            {nav.map(([key, title, Icon]) => (
+              <a
+                key={key}
+                href={'#' + key}
+                aria-current={(workspace ? 'workspace' : view) === key ? 'page' : undefined}
+              >
+                <Icon size={18} />
+                {title}
+                {key === 'workspace' && s.pages.length > 0 && <i />}
+              </a>
+            ))}
+          </nav>
+          <div className="actions">
+            <Menu.Root>
+              <Menu.Trigger className="icon" aria-label="Theme">
+                <Theme size={20} />
+              </Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Content className="menu" sideOffset={10} align="end">
+                  {['light', 'dark', 'system'].map((t) => (
+                    <Menu.Item key={t} onSelect={() => setTheme(t)}>
+                      {t}
+                      {theme === t && <Check size={16} />}
+                    </Menu.Item>
+                  ))}
+                </Menu.Content>
+              </Menu.Portal>
+            </Menu.Root>
+            <button className="secondary install" onClick={() => setModal('install')}>
+              <Download size={17} />
+              Install app
+            </button>
+          </div>
+        </div>
+      </header>
+      <input
+        ref={picker}
+        hidden
+        type="file"
+        multiple
+        aria-label="Choose documents"
+        accept={
+          workspace && byId(s.tool)?.category === 'Images'
+            ? 'image/jpeg,image/png,image/webp'
+            : '.pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp'
+        }
+        onChange={(e) => {
+          intake(Array.from(e.target.files ?? []))
+          e.target.value = ''
+        }}
+      />
+      {workspace ? (
+        <Workspace
+          choose={choose}
+          pick={pick}
+          clear={() => setModal('clear')}
+          exportFiles={exportFiles}
+        />
+      ) : view === 'workflows' ? (
+        <Workflows
+          run={(recipe) => choose('workflow', recipe)}
+          report={(text) => notify({ title: 'Workflow', text })}
+        />
+      ) : (
+        <Home go={go} choose={choose} pick={pick} />
+      )}
+      <footer className="shell">
+        <button onClick={() => setModal('privacy')}>
+          <ShieldCheck size={16} />
+          Privacy &amp; local processing
+        </button>
+        <button onClick={() => setModal('install')}>
+          <WifiOff size={15} />
+          {offline ? 'Ready offline' : 'Offline setup'}
+        </button>
+        <a href="https://github.com/ruishinor/utility-suite" target="_blank" rel="noreferrer">
+          Open source <ArrowRight size={15} />
+        </a>
+      </footer>
+      {drag && (
+        <div className="drag-cover">
+          <Upload />
+          Drop to add files
+        </div>
+      )}
+      {busy && (
+        <Modal title={busy.message}>
+          <progress max="100" value={busy.percent} aria-label="Processing files" />
+          <p>Processing on this device.</p>
+          <button className="secondary" onClick={() => controller.current?.abort()}>
+            Cancel
+          </button>
+        </Modal>
+      )}
+      {message && (
+        <Modal title={message.title} close={() => notify(undefined)}>
+          <p className="pre">{message.text}</p>
+          <button className="secondary" onClick={() => notify(undefined)}>
+            Close
+          </button>
+        </Modal>
+      )}
+      {modal === 'clear' && (
+        <Modal title="Clear this session?" close={() => setModal('')}>
+          <p>
+            Remove open files, previews and editing history from FileKit. Your originals, downloads and
+            saved workflows will stay where they are.
+          </p>
+          <div className="row">
+            <button className="secondary" onClick={() => setModal('')}>
+              Cancel
+            </button>
+            <button
+              className="primary"
+              onClick={() => {
+                release()
+                revokeDownloads()
+                s.clear()
+                setModal('')
+                go('tools')
+              }}
+            >
+              Clear session
+            </button>
+          </div>
+        </Modal>
+      )}
+      {modal === 'install' && (
+        <Modal title="Use FileKit offline" close={() => setModal('')}>
+          <p>
+            {offline
+              ? 'The app and processing engines are cached on this device. Open this address again whenever you need them.'
+              : 'Connect to the internet and keep FileKit open while your browser saves the app. Offline use requires a browser that supports service workers and enough storage.'}
+          </p>
+          <h3>Install on your device</h3>
+          <p>
+            In Chrome or Edge, open the browser menu and choose Install FileKit or Add to Home screen. On
+            iPhone or iPad, open Safari’s Share menu and select Add to Home Screen.
+          </p>
+          {prompt && (
+            <button
+              className="primary"
+              onClick={() => {
+                void prompt.prompt()
+                setPrompt(undefined)
+              }}
+            >
+              Install FileKit
+            </button>
+          )}
+        </Modal>
+      )}
+      {modal === 'privacy' && (
+        <Modal title="Your files stay here" close={() => setModal('')}>
+          <p>
+            FileKit processes files in this browser. No uploads, account, analytics or remote conversion
+            services. The browser downloads application assets from this site.
+          </p>
+          <p>
+            File data and history live in this tab until you clear the session or reload. Favorites,
+            theme, saved workflow settings and offline app assets can persist in this browser. Clear site
+            data to remove them.
+          </p>
+          <p>
+            Inspection is limited. It cannot certify security, accessibility or compliance. Review your
+            output before sharing it.
+          </p>
+          {s.pages.length > 0 && (
+            <button className="secondary" onClick={() => setModal('clear')}>
+              <FolderOpen size={16} />
+              Clear session
+            </button>
+          )}
+        </Modal>
+      )}
+    </>
+  )
+}

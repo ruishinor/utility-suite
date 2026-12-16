@@ -1,0 +1,17 @@
+# Contributing to FileKit
+
+Keep everyday tasks free, accessible and usable offline. Propose tools that help people prepare, inspect, convert or exchange files. Prefer plain-language explanations of output limitations.
+
+## Development
+
+Use Node.js 24 and `npm ci`. Run `npm run dev` for development. Before submitting a change run `npm run format`, `npm test`, `npm run build` and `npm run e2e`. See the README for browser installation.
+
+Keep document handling behind shared engines. Use the same operation for quick tools, workspace actions and workflows. Keep original bytes immutable. Validate imported configuration, document new formats and omit document references from shared recipes. Add tests for malformed input and the fidelity of downloaded results.
+
+## Release checks
+
+1. Build from a clean checkout and review dependency licenses, npm advisories and upstream advisories for vendored engines. Verify the qpdf checksums. Refresh the binary and notices together when appropriate.
+2. Serve the production build, wait for offline readiness, disconnect and repeat a multi-file operation after reloading. Check network traffic and persistent storage for document identifiers or content.
+3. Test keyboard, touch, light and dark themes, zoom, focus order, error messages and screen reader announcements. Include real mobile devices where available.
+4. Check exported samples with independent local tools such as `qpdf --check`, `pdfinfo`, `pdftotext` and `pdftoppm`. Compare page order, text presence, rotation, annotations, clipping and paper sizes with the source. Test both reachable and impossible size targets.
+5. Exercise cancellation and storage failures. Test encrypted, signed and form-bearing documents without sharing private files. Confirm no unsupported operation reports success.

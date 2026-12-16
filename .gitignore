@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+.cache/
+test-results/
+playwright-report/
+*.log
+.DS_Store
+public/pdfjs/

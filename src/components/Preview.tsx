@@ -1,0 +1,217 @@
+import { useEffect, useRef, useState } from 'react'
+import { ChevronRight, ChevronLeft, Download } from 'lucide-react'
+import { bytes, type Page } from '../model'
+import { outputPage, paint, closePdf } from '../engine/read'
+import { useSession } from '../state/session'
+import { download } from '../state/recipes'
+import { Modal } from './Modal'
+export function Preview({
+  file,
+  page,
+  small = false,
+  zoom = 1,
+  image = false,
+}: {
+  file: Blob
+  page: Page
+  small?: boolean
+  zoom?: number
+  image?: boolean
+}) {
+  const holder = useRef<HTMLDivElement>(null)
+  const [active, show] = useState(!small)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    if (!small || !holder.current) return
+    const watcher = new IntersectionObserver(([entry]) => show(entry.isIntersecting), {
+      rootMargin: '200px',
+    })
+    watcher.observe(holder.current)
+    return () => watcher.disconnect()
+  }, [small])
+  useEffect(() => {
+    const el = holder.current
+    if (!active || !el) return
+    const canvas = document.createElement('canvas')
+    const controller = new AbortController()
+    setFailed(false)
+    el.replaceChildren()
+    paint(
+      file,
+      page,
+      canvas,
+      small ? 180 : Math.min(3200, Math.round(1350 * zoom)),
+      controller.signal,
+      image,
+    )
+      .then(() => {
+        if (!controller.signal.aborted) el.replaceChildren(canvas)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true)
+      })
+    return () => {
+      controller.abort()
+      canvas.width = canvas.height = 1
+      canvas.remove()
+    }
+  }, [active, zoom, page, file, small, image])
+  return (
+    <div
+      className={'preview' + (small ? ' thumb' : '')}
+      style={{ width: zoom * 100 + '%', height: small ? undefined : zoom * 100 + '%' }}
+    >
+      {failed ? 'Preview unavailable' : null}
+      <div ref={holder} role="img" aria-label={'Page ' + page.index + ' preview'} />
+    </div>
+  )
+}
+export function Results({ split }: { split: () => void }) {
+  const { result: r, pages, sources, settings } = useSession()
+  const [n, select] = useState(1)
+  const [member, choose] = useState(0)
+  const part = r?.members[member]
+  const [output, setOutput] = useState<Page>()
+  const [zoom, setZoom] = useState(1)
+  useEffect(() => {
+    let active = true
+    setOutput(undefined)
+    if (part)
+      outputPage(part.blob, n)
+        .then((page) => {
+          if (active) setOutput(page)
+        })
+        .catch(() => setOutput(undefined))
+    return () => {
+      active = false
+    }
+  }, [part, n])
+  useEffect(
+    () => () => {
+      if (part) closePdf(part.blob)
+    },
+    [part],
+  )
+  if (!r || !part) return null
+  const close = () => useSession.setState({ result: undefined })
+  const group = part.pages
+  const before = group[n - 1],
+    source = sources.find((src) => src.id === before.source)!
+  const single = r.count === 1
+  const pdf = part.blob.type === 'application/pdf'
+  const canSplit = pdf && r.unmet && group.length > 1
+  return (
+    <Modal wide title={r.unmet ? 'Target size not reached' : 'Ready to download'} close={close}>
+      <p className="filename">
+        {r.name} · {r.count > 1 ? r.count + ' files in ZIP · ' : null}
+        {bytes(r.blob.size)} ({r.blob.size.toLocaleString()} bytes)
+      </p>
+      {!single && (
+        <label>
+          Review a file
+          <select
+            value={member}
+            onChange={(e) => {
+              choose(+e.target.value)
+              select(1)
+            }}
+          >
+            {r.members.map((m, i) => (
+              <option key={i} value={i}>
+                {m.name} · {bytes(m.blob.size)}
+                {settings.compress && m.blob.size > settings.target * 1e6 ? ' · Above target' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {r.notes.length > 0 && (
+        <details className="review-notes">
+          <summary>Review changes and limitations ({r.notes.length})</summary>
+          {r.notes.map((text) => (
+            <p key={text}>{text}</p>
+          ))}
+        </details>
+      )}
+      {settings.compress && (
+        <p className={r.unmet ? 'warning' : 'success'}>
+          {r.unmet ? 'At least one result exceeds ' : 'Within '}
+          {settings.target} MB per file.{' '}
+          {pdf || source.kind !== 'pdf'
+            ? 'Original size for this file was ' + bytes(part.originalSize) + '. '
+            : ''}
+          {r.unmet ? 'Try splitting the document or changing the quality setting.' : ''}
+        </p>
+      )}
+      <div className="compare">
+        <div>
+          <b>Before</b>
+          <div className="proof">
+            <Preview file={source.file} page={before} zoom={zoom} image={source.kind !== 'pdf'} />
+          </div>
+        </div>
+        <div>
+          <b>After</b>
+          <div className="proof">
+            {output?.index === n && <Preview file={part.blob} page={output} zoom={zoom} image={!pdf} />}
+          </div>
+        </div>
+      </div>
+      <div className="row proof-controls">
+        {pdf && group.length > 1 && (
+          <>
+            <button
+              aria-label="Previous page"
+              className="icon"
+              disabled={n === 1}
+              onClick={() => select(n - 1)}
+            >
+              <ChevronLeft />
+            </button>
+            {n} of {group.length}
+            <button
+              className="icon"
+              aria-label="Next page"
+              disabled={n === group.length}
+              onClick={() => select(n + 1)}
+            >
+              <ChevronRight />
+            </button>
+          </>
+        )}
+        <select aria-label="Comparison zoom" value={zoom} onChange={(e) => setZoom(+e.target.value)}>
+          {[1, 1.5, 2, 3].map((x) => (
+            <option key={x} value={x}>
+              {x * 100}%
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="row wrap">
+        {!single && (
+          <button className="secondary" onClick={() => download(part.blob, part.name)}>
+            Save selected file
+          </button>
+        )}
+        {canSplit && (
+          <button
+            className="secondary"
+            onClick={() => {
+              close()
+              split()
+            }}
+          >
+            Split PDF
+          </button>
+        )}
+        <button className="secondary" onClick={close}>
+          Continue editing
+        </button>
+        <button className="primary" onClick={() => download(r.blob, r.name)}>
+          <Download size={18} />
+          Download
+        </button>
+      </div>
+    </Modal>
+  )
+}
