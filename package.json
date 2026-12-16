@@ -12,6 +12,7 @@
     "e2e": "playwright test",
     "check": "tsc --noEmit",
     "check:publication": "node scripts/check-publication.mjs",
+    "release:package": "npm run check:publication && npm run build && node scripts/package-release.mjs",
     "format": "prettier --write src tests scripts/*.mjs scripts/worker.js *.ts package.json tsconfig.json index.html"
   },
   "dependencies": {

@@ -4,9 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#fcfbf8" />
+    <!-- Prelaunch: enable indexing only in an approved canonical release. -->
+    <meta name="robots" content="noindex, follow" />
     <meta
       name="description"
-      content="Combine, organize, convert and compress PDFs and images in your browser. Free, offline-capable and private."
+      content="Free PDF and image tools that process files in your browser. Combine, organize, convert and compress files without uploading them."
     />
     <meta
       http-equiv="Content-Security-Policy"
@@ -18,6 +20,7 @@
     <title>FileKit — Free PDF and image tools</title>
   </head>
   <body>
+    <noscript>FileKit needs JavaScript to process PDF and image files on your device. Enable JavaScript in a supported browser.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
