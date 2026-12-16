@@ -53,16 +53,32 @@ export function identify(h: Uint8Array): SourceFile['kind'] {
   if (s.startsWith('%PDF-')) return 'pdf'
   if (s.startsWith('RIFF') && s.slice(8, 12) === 'WEBP' && s.slice(12, 16) === 'VP8X' && h[20] & 2)
     throw Error('Animated WebP cannot be converted without losing frames.')
-  if (s.startsWith('\x89PNG') && s.includes('acTL'))
-    throw Error('Animated PNG cannot be converted without losing frames.')
   if (s.startsWith('\x89PNG\r\n\x1a\n')) return 'png'
   if (s.startsWith('\xff\xd8\xff')) return 'jpeg'
   if (s.startsWith('RIFF') && s.slice(8, 12) === 'WEBP') return 'webp'
   if (s.slice(0, 1024).includes('%PDF-')) return 'pdf'
   throw Error('Unsupported format. Select a PDF, JPEG, PNG or WebP file.')
 }
+// PNG animation control is a chunk type, not a string anywhere in the file.
+// A valid acTL chunk precedes the first IDAT; skip ancillary chunks without reading their payloads.
+async function checkStillPng(file: Blob, signal: AbortSignal) {
+  for (let offset = 8; offset + 12 <= file.size;) {
+    signal.throwIfAborted()
+    const header = new Uint8Array(await file.slice(offset, offset + 8).arrayBuffer())
+    const length = new DataView(header.buffer).getUint32(0)
+    const type = String.fromCharCode(...header.subarray(4))
+    const end = offset + 12 + length
+    if (length > 0x7fffffff || end > file.size) break
+    if (type === 'acTL') throw Error('Animated PNG cannot be converted without losing frames.')
+    if (type === 'IDAT') return
+    if (type === 'IEND') break
+    offset = end
+  }
+  throw Error('This PNG has an invalid chunk structure. Try saving a new copy.')
+}
 export async function inspect(file: File, signal: AbortSignal, progress: Progress) {
   const kind = identify(new Uint8Array(await file.slice(0, 1024).arrayBuffer()))
+  if (kind === 'png') await checkStillPng(file, signal)
   const source: SourceFile = { id: uid(), file, kind, count: 1, properties: {}, risks: [] }
   const pages: Page[] = []
   const base = { source: source.id, rotation: 0, crop: 0, paper: 'original' as const }

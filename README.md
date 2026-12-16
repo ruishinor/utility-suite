@@ -78,7 +78,9 @@ npx playwright install --with-deps chromium firefox webkit
 npm run e2e
 ```
 
-The automated suite generates synthetic documents in memory. It exercises Chromium, Firefox and WebKit, including phone-sized layouts, keyboard operation, axe checks and offline processing. See [contributing](CONTRIBUTING.md) for manual release checks.
+Install the native qpdf and Poppler command-line tools (`qpdf` and `poppler-utils` on Debian/Ubuntu; `qpdf` and `poppler` with Homebrew) and make them available on PATH before running the browser tests. The suite checks PDF downloads using native qpdf, compares extracted text using pdftotext, and uses pdfsig, pdftoppm and pdfinfo for representative signature, rendering and link checks.
+
+The automated suite uses synthetic documents, generated in memory except for a committed signed test fixture (a self-signed test certificate, with no private key or personal data). It exercises Chromium, Firefox and WebKit, including phone-sized layouts, keyboard operation, axe checks and offline processing. See [contributing](CONTRIBUTING.md) for manual release checks.
 
 ## Boundaries
 

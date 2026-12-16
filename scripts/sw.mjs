@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import './check-dist.mjs'
 const files = readdirSync('dist', { recursive: true, withFileTypes: true })
   .filter((x) => x.isFile() && x.name !== 'sw.js')
   .map((x) => x.parentPath.slice(4) + '/' + x.name)

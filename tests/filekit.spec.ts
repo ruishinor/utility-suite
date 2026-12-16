@@ -1,6 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
-import { PDFDocument } from 'pdf-lib'
-import { readFileSync } from 'node:fs'
+import { PDFDocument, PDFString, degrees } from 'pdf-lib'
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { unzipSync } from 'fflate'
 import AxeBuilder from '@axe-core/playwright'
 
@@ -30,11 +33,37 @@ async function photo(page: Page) {
   })
   return { name: 'family.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') }
 }
+function withPdf<T>(bytes: Uint8Array, run: (path: string, folder: string) => T): T {
+  const folder = mkdtempSync(join(tmpdir(), 'filekit-synthetic-'))
+  try {
+    const path = join(folder, 'sample.pdf')
+    writeFileSync(path, bytes)
+    return run(path, folder)
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+}
+function checkPdf(bytes: Uint8Array) {
+  withPdf(bytes, (path) => execFileSync('qpdf', ['--check', path], { stdio: 'pipe' }))
+}
+function pageText(bytes: Uint8Array) {
+  return withPdf(bytes, (path) =>
+    execFileSync('pdftotext', [path, '-'], { encoding: 'utf8' })
+      .split('\f')
+      .slice(0, -1)
+      .map((text) => text.trim()),
+  )
+}
 async function download(page: Page) {
   const wait = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download', exact: true }).click()
   const path = await (await wait).path()
-  return readFileSync(path)
+  const bytes = readFileSync(path)
+  if (bytes.subarray(0, 5).toString() === '%PDF-') checkPdf(bytes)
+  else if (bytes.subarray(0, 2).toString() === 'PK')
+    for (const entry of Object.values(unzipSync(bytes)))
+      if (Buffer.from(entry.subarray(0, 5)).toString() === '%PDF-') checkPdf(entry)
+  return bytes
 }
 const input = (page: Page) => page.locator('input[type=file]').first()
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -75,6 +104,7 @@ test('mixed submission, undo, compression and text preservation', async ({ page 
   expect(pdf.getPageCount()).toBe(3)
   expect(pdf.getPage(1).getRotation().angle).toBe(90)
   expect(pdf.getPage(2).getWidth()).toBe(400)
+  expect(pageText(bytes)).toEqual(['Cover', '', 'Résumé'])
   expect(external).toEqual([])
 })
 test('unreachable limit stays honest and split files open', async ({ page }) => {
@@ -89,6 +119,7 @@ test('unreachable limit stays honest and split files open', async ({ page }) => 
   const entries = Object.values(unzipSync(await download(page)))
   expect(entries).toHaveLength(2)
   for (const file of entries) expect((await PDFDocument.load(file)).getPageCount()).toBe(1)
+  expect(entries.map((file) => pageText(file))).toEqual([['Cover'], ['Résumé']])
 })
 test('rotate a duplicate only, crop, scale and clear metadata', async ({ page }) => {
   await input(page).setInputFiles(await fixture())
@@ -251,8 +282,191 @@ test('offline reordered and duplicated PDF retains distinct page geometries', as
   await page.getByLabel('Pages to export').fill('2,1,2')
   await button(page, 'Review export').click()
   await ready(page)
-  const output = await PDFDocument.load(await download(page))
+  const bytes = await download(page)
+  const output = await PDFDocument.load(bytes)
+  expect(pageText(bytes)).toEqual(['Second page', 'First page', 'Second page'])
   expect(output.getPages().map((p) => [p.getWidth(), p.getHeight()])).toEqual([
     [500, 700], [320, 480], [500, 700],
   ])
+})
+
+test('password-protected input is rejected without losing an open document', async ({ page }) => {
+  const source = await fixture()
+  const encrypted = withPdf(source.buffer, (path, folder) => {
+    const target = join(folder, 'encrypted.pdf')
+    execFileSync('qpdf', ['--encrypt', 'synthetic-password', 'synthetic-owner', '256', '--', path, target])
+    return readFileSync(target)
+  })
+  await input(page).setInputFiles(source)
+  await expect(page.locator('.page-item')).toHaveCount(2)
+  await input(page).setInputFiles({ ...source, name: 'encrypted.pdf', buffer: encrypted })
+  await expect(page.getByText(/Password-protected PDFs cannot be opened/)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.page-item')).toHaveCount(2)
+  await button(page, 'Review export').click()
+  await ready(page)
+  expect(pageText(await download(page))).toEqual(['Cover', 'Résumé'])
+})
+
+test('still PNG metadata is accepted and animated images are rejected', async ({ page }) => {
+  const still = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAADHRFWHRDb21tZW50AGFjVEzG7PoNAAAAEklEQVR4nGP8z4AdMOEQH6QSAM1BAQ/oQeJvAAAAAElFTkSuQmCC', 'base64')
+  const apng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAACGFjVEwAAAACAAAAAPONk3AAAAAaZmNUTAAAAAAAAAAIAAAACAAAAAAAAAAAAAEACgAA8k66YgAAABJJREFUeJxj/M+AHTDhEB+kEgDNQQEP6EHibwAAABpmY1RMAAAAAQAAAAgAAAAIAAAAAAAAAAAAAQAKAABpPVC2AAAAGGZkQVQAAAACeJxjZGD4z4ANMGEVHbQSAMtDAQ+LnnysAAAAAElFTkSuQmCC', 'base64')
+  // Valid tEXt chunk before acTL pushes animation control beyond the initial file header.
+  const padding = Buffer.concat([Buffer.from('0000045474455874436f6d6d656e7400', 'hex'), Buffer.alloc(1100, 0x61), Buffer.from('b7f02515', 'hex')])
+  const lateAnimation = Buffer.concat([apng.subarray(0, 33), padding, apng.subarray(33)])
+  const webp = Buffer.from('UklGRsQAAABXRUJQVlA4WAoAAAACAAAABwAABwAAQU5JTQYAAAAAAAAAAABBTk1GSgAAAAAAAAAAAAcAAAcAAGQAAAJWUDggMgAAADABAJ0BKggACAABQCYloAADcAD+8ut///mwP/bz/wR6Af//0uD//pcH//S4P/SkAAAAQU5NRkYAAAAAAAAAAAAHAAAHAABkAAAAVlA4IC4AAAA0AQCdASoIAAgAAAAmJaAAA3AA/vtV4///S4P/+lwf/9Lg/9Lg//rV5Vesq6AA', 'base64')
+  await input(page).setInputFiles([
+    { name: 'still.png', mimeType: 'image/png', buffer: still },
+    { name: 'animated.png', mimeType: 'image/png', buffer: lateAnimation },
+    { name: 'animated.webp', mimeType: 'image/webp', buffer: webp },
+  ])
+  await expect(page.getByText(/Animated PNG cannot be converted/)).toBeVisible()
+  await expect(page.getByText(/Animated WebP cannot be converted/)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.page-item')).toHaveCount(1)
+  await button(page, 'Review export').click()
+  await ready(page)
+  expect((await PDFDocument.load(await download(page))).getPageCount()).toBe(1)
+})
+
+test('digitally signed input is inspectable but cannot be exported', async ({ page }) => {
+  // The committed fixture is synthetic and cryptographically signed with a self-signed
+  // test certificate. No signing key or personal identity is included.
+  const bytes = readFileSync('tests/fixtures/signed.pdf')
+  checkPdf(bytes)
+  const signature = withPdf(bytes, (path) =>
+    execFileSync('pdfsig', ['-nocert', path], { encoding: 'utf8' }),
+  )
+  expect(signature).toContain('Signature is Valid')
+  await input(page).setInputFiles({ name: 'signed.pdf', mimeType: 'application/pdf', buffer: bytes })
+  await expect(page.locator('.page-item')).toHaveCount(1)
+  await expect(page.getByText(/contains signatures/i)).toBeVisible()
+  await expect(button(page, 'Review export')).toBeDisabled()
+})
+
+test('cropped pre-rotated image-only PDF preserves visible orientation', async ({ page }) => {
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 200
+    canvas.height = 100
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = 'red'
+    ctx.fillRect(0, 0, 100, 100)
+    ctx.fillStyle = 'blue'
+    ctx.fillRect(100, 0, 100, 100)
+    return canvas.toDataURL('image/png').split(',')[1]
+  })
+  const doc = await PDFDocument.create()
+  const source = doc.addPage([200, 100])
+  const image = await doc.embedPng(Buffer.from(png, 'base64'))
+  source.drawImage(image, { x: 0, y: 0, width: 200, height: 100 })
+  source.setCropBox(10, 5, 180, 90)
+  source.setRotation(degrees(90))
+  await input(page).setInputFiles({
+    name: 'scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await doc.save()),
+  })
+  await button(page, 'Rotate').click()
+  await button(page, 'Crop').click()
+  await page.getByLabel('Crop margins').selectOption('5')
+  await button(page, 'Review export').click()
+  await ready(page)
+  const bytes = await download(page)
+  expect(pageText(bytes)).toEqual([''])
+  const ppm = withPdf(bytes, (path, folder) => {
+    const target = join(folder, 'render')
+    execFileSync('pdftoppm', ['-r', '72', '-cropbox', '-f', '1', '-l', '1', '-singlefile', path, target])
+    return readFileSync(target + '.ppm')
+  })
+  const header = /^P6\n(\d+) (\d+)\n255\n/.exec(ppm.toString('ascii', 0, 80))
+  expect(header).not.toBeNull()
+  const width = Number(header![1]), height = Number(header![2])
+  expect([width, height]).toEqual([162, 81])
+  const pixel = (x: number, y: number) => {
+    const offset = header![0].length + (y * width + x) * 3
+    return [...ppm.subarray(offset, offset + 3)]
+  }
+  const left = pixel(40, 40), right = pixel(120, 40)
+  expect(left[2]).toBeGreaterThan(240)
+  expect(left[0]).toBeLessThan(15)
+  expect(right[0]).toBeGreaterThan(240)
+  expect(right[2]).toBeLessThan(15)
+})
+
+test('annotation warning blocks unsafe fitting and unchanged export retains link', async ({ page }) => {
+  const doc = await PDFDocument.create()
+  const source = doc.addPage([240, 160])
+  source.drawText('Synthetic link', { x: 20, y: 100, size: 12 })
+  source.node.addAnnot(doc.context.register(doc.context.obj({
+    Type: 'Annot', Subtype: 'Link', Rect: [20, 95, 100, 115], Border: [0, 0, 0],
+    A: { S: 'URI', URI: PDFString.of('https://example.invalid/filekit-test') },
+  })))
+  await input(page).setInputFiles({
+    name: 'annotation.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await doc.save()),
+  })
+  await expect(page.getByText(/Links or annotations may change/)).toBeVisible()
+  await page.getByLabel('Page size').selectOption('a4')
+  await button(page, 'Review export').click()
+  await expect(page.getByText(/Pages with annotations cannot be fitted safely/)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByLabel('Page size').selectOption('original')
+  await button(page, 'Review export').click()
+  await ready(page)
+  const bytes = await download(page)
+  const urls = withPdf(bytes, (path) => execFileSync('pdfinfo', ['-url', path], { encoding: 'utf8' }))
+  expect(urls).toContain('https://example.invalid/filekit-test')
+  expect(pageText(bytes)).toEqual(['Synthetic link'])
+})
+
+test('oversized PDF raster is rejected and reducing DPI allows recovery', async ({ page }) => {
+  const doc = await PDFDocument.create()
+  doc.addPage([2000, 2000]).drawText('Synthetic large page')
+  await input(page).setInputFiles({
+    name: 'large-page.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await doc.save()),
+  })
+  await page.getByLabel('Output format').selectOption('png')
+  await page.getByLabel('PDF resolution (DPI)').fill('600')
+  await button(page, 'Review export').click()
+  await expect(page.getByText(/too much memory/i)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByLabel('PDF resolution (DPI)').fill('36')
+  await button(page, 'Review export').click()
+  await ready(page)
+  const bytes = await download(page)
+  expect(bytes.subarray(1, 4).toString()).toBe('PNG')
+  expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1000, 1000])
+})
+
+test('transparent PNG to JPEG uses a white background and retains image color', async ({ page }) => {
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 100
+    canvas.height = 60
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = 'red'
+    ctx.fillRect(50, 0, 50, 60)
+    return canvas.toDataURL('image/png').split(',')[1]
+  })
+  await input(page).setInputFiles({
+    name: 'transparent.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
+  })
+  await page.getByLabel('Output format').selectOption('jpeg')
+  await expect(page.getByText(/JPEG replaces transparent areas with white/)).toBeVisible()
+  await button(page, 'Review export').click()
+  await ready(page)
+  const bytes = await download(page)
+  expect([...bytes.subarray(0, 2)]).toEqual([255, 216])
+  const pixels = await page.evaluate(async (data) => {
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))], { type: 'image/jpeg' }))
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const ctx = canvas.getContext('2d')!
+    ctx.drawImage(image, 0, 0)
+    image.close()
+    return [[20, 30], [80, 30]].map(([x, y]) => [...ctx.getImageData(x, y, 1, 1).data])
+  }, bytes.toString('base64'))
+  expect(pixels[0].slice(0, 3).every((channel) => channel > 240)).toBe(true)
+  expect(pixels[1][0]).toBeGreaterThan(240)
+  expect(pixels[1][1]).toBeLessThan(15)
+  expect(pixels[1][2]).toBeLessThan(15)
 })
