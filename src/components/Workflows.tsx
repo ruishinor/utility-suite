@@ -130,7 +130,7 @@ export function Workflows({ run, report }: Props) {
     )
   }
   return (
-    <main className="shell workflows" tabIndex={-1}>
+    <main id="main" className="shell workflows" tabIndex={-1}>
       <div className="line wrap">
         <div>
           <h1>Workflows</h1>

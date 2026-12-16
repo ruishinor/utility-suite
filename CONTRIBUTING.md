@@ -23,3 +23,12 @@ This is a public product repository. Keep restricted research, internal architec
 ## Deployment control
 
 Routine changes use GitHub Actions. `vercel.json` disables automatic Git-triggered deployments; request a deliberate deployment only for an approved release or when a deployed review is necessary. Keep the current production deployment available for rollback. Do not reconnect, promote, redeploy or change provider billing as part of routine qualification.
+
+## Accessibility and device qualification
+
+Automated browser tests are a baseline, not a certification. Before a broad release, use a locally served production build or an explicitly approved deployment of the same revision. Record the revision, OS, browser, input modality, sample and outcome privately; use only synthetic or non-sensitive documents.
+
+- On physical Android Chrome and iPhone Safari, repeat file selection from device storage, adding files, selecting and moving pages without drag, rotation, export/download/open in a PDF reader, offline reload, and installed home-screen operation. Repeat a failed input and a cancelled export. Verify clipboard intake where the OS/browser supports file paste.
+- On desktop Chrome/Edge/Firefox and macOS Safari where available, repeat keyboard-only navigation, file selection, page edits, settings, export and error recovery. Verify visible focus, no keyboard trap and meaningful focus after closing dialogs or changing views.
+- With VoiceOver on iOS/macOS and TalkBack on Android, and NVDA or another desktop screen reader where available, verify landmarks, control names, selected page counts, menu choices, progress, errors, result review and download. Canvas previews do not expose complete PDF content to assistive technology; inspect the source/output in an accessible PDF reader.
+- Verify 200% browser zoom, reflow at 320 CSS pixels, portrait/landscape, light/dark and larger system text. Confirm controls remain reachable and touch targets do not overlap. Browser emulation is not evidence of native file picker, installed PWA, OS download or assistive-technology behavior.

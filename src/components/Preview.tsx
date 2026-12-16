@@ -11,12 +11,14 @@ export function Preview({
   small = false,
   zoom = 1,
   image = false,
+  label,
 }: {
   file: Blob
   page: Page
   small?: boolean
   zoom?: number
   image?: boolean
+  label?: string
 }) {
   const holder = useRef<HTMLDivElement>(null)
   const [active, show] = useState(!small)
@@ -61,8 +63,8 @@ export function Preview({
       className={'preview' + (small ? ' thumb' : '')}
       style={{ width: zoom * 100 + '%', height: small ? undefined : zoom * 100 + '%' }}
     >
-      {failed ? 'Preview unavailable' : null}
-      <div ref={holder} role="img" aria-label={'Page ' + page.index + ' preview'} />
+      {failed ? <span role="status">Preview unavailable</span> : null}
+      <div ref={holder} role="img" aria-label={label ?? ('Page ' + page.index + ' preview')} />
     </div>
   )
 }
@@ -147,13 +149,13 @@ export function Results({ split }: { split: () => void }) {
         <div>
           <b>Before</b>
           <div className="proof">
-            <Preview file={source.file} page={before} zoom={zoom} image={source.kind !== 'pdf'} />
+            <Preview file={source.file} page={before} zoom={zoom} image={source.kind !== 'pdf'} label={'Before: page ' + before.index + ' preview'} />
           </div>
         </div>
         <div>
           <b>After</b>
           <div className="proof">
-            {output?.index === n && <Preview file={part.blob} page={output} zoom={zoom} image={!pdf} />}
+            {output?.index === n && <Preview file={part.blob} page={output} zoom={zoom} image={!pdf} label={'After: page ' + n + ' preview'} />}
           </div>
         </div>
       </div>

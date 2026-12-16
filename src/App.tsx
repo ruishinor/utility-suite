@@ -43,6 +43,7 @@ const nav = [
 ] as const
 export function App() {
   const [view, setView] = useState(route)
+  const previousView = useRef(view)
   const [theme, setTheme] = useState(readTheme)
   const [modal, setModal] = useState('')
   const [message, notify] = useState<Notice>()
@@ -219,6 +220,12 @@ export function App() {
       setView(next)
     }
   }, [s.tool])
+  useEffect(() => {
+    if (previousView.current === view) return
+    previousView.current = view
+    if (!document.querySelector('[role=dialog]'))
+      document.getElementById('main')?.focus({ preventScroll: true })
+  }, [view])
   const workspace = view === 'workspace' || view.startsWith('tool/')
   const Theme = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor
   return (
@@ -259,12 +266,14 @@ export function App() {
               </Menu.Trigger>
               <Menu.Portal>
                 <Menu.Content className="menu" sideOffset={10} align="end">
-                  {['light', 'dark', 'system'].map((t) => (
-                    <Menu.Item key={t} onSelect={() => setTheme(t)}>
-                      {t}
-                      {theme === t && <Check size={16} />}
-                    </Menu.Item>
-                  ))}
+                  <Menu.RadioGroup value={theme} onValueChange={setTheme}>
+                    {['light', 'dark', 'system'].map((t) => (
+                      <Menu.RadioItem key={t} value={t}>
+                        {t}
+                        <Menu.ItemIndicator><Check size={16} /></Menu.ItemIndicator>
+                      </Menu.RadioItem>
+                    ))}
+                  </Menu.RadioGroup>
                 </Menu.Content>
               </Menu.Portal>
             </Menu.Root>
@@ -326,17 +335,16 @@ export function App() {
         </div>
       )}
       {busy && (
-        <Modal title={busy.message}>
-          <progress max="100" value={busy.percent} aria-label="Processing files" />
-          <p>Processing on this device.</p>
+        <Modal title="Processing files">
+          <progress max="100" value={busy.percent} aria-label="Processing files" aria-valuetext={busy.message + ' · ' + busy.percent + '%'} />
+          <p role="status">{busy.message}. Processing on this device.</p>
           <button className="secondary" onClick={() => controller.current?.abort()}>
             Cancel
           </button>
         </Modal>
       )}
       {message && (
-        <Modal title={message.title} close={() => notify(undefined)}>
-          <p className="pre">{message.text}</p>
+        <Modal title={message.title} description={message.text} close={() => notify(undefined)}>
           <button className="secondary" onClick={() => notify(undefined)}>
             Close
           </button>

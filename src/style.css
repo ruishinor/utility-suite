@@ -9,6 +9,7 @@
   --muted: #65635e;
   --soft: #f4f3ef;
   --line: #e6e3dd;
+  --control-line: #8a8880;
   --accent: #ff8748;
   --peach: #fff4e9;
   --hover: #f6f4f0;
@@ -25,6 +26,7 @@
   --muted: #c5c3bc;
   --soft: #30302d;
   --line: #42423e;
+    --control-line: #85847e;
   --peach: #32251e;
   --accent-ink: #ffad7d;
   --hover: #393833;
@@ -39,6 +41,7 @@
     --muted: #c5c3bc;
     --soft: #30302d;
     --line: #42423e;
+    --control-line: #85847e;
     --peach: #32251e;
     --accent-ink: #ffad7d;
     --hover: #393833;
@@ -96,8 +99,9 @@ button:disabled {
   outline: 3px solid #4786eb;
   outline-offset: 3px;
 }
-main:focus {
-  outline: 0;
+main:focus-visible {
+  outline: 2px solid #4786eb;
+  outline-offset: 2px;
 }
 button svg,
 a svg {
@@ -593,7 +597,7 @@ kbd {
   height: 39px;
   display: grid;
   place-items: center;
-  color: #a8a8a2;
+  color: var(--muted);
   border-radius: 12px;
 }
 .star svg {
@@ -601,7 +605,7 @@ kbd {
 }
 .star:hover,
 .star[aria-pressed='true'] {
-  color: #e78220;
+  color: var(--accent-ink);
 }
 .star:hover {
   background: var(--peach);
@@ -918,15 +922,24 @@ label:not(.search, .check) {
 }
 .page-item.selected button {
   background: var(--peach);
-  border-color: var(--accent);
+  border-color: var(--accent-ink);
 }
 .page-item b {
   font-size: 12px;
 }
-.page-item input {
-  position: absolute;
-  left: 6px;
-  top: 6px;
+.page-item .page-select {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 32px;
+  margin-top: 2px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.page-select input[type='checkbox'] {
+  width: 24px;
+  height: 24px;
 }
 input[type='checkbox'] {
   width: 17px;
@@ -1523,7 +1536,7 @@ input[type='checkbox'] {
     font-size: 13px;
   }
   .page-actions span {
-    display: none;
+    margin-inline: 5px;
   }
   .actions .install svg {
     display: none;
@@ -1555,8 +1568,35 @@ input[type='checkbox'] {
   .check {
     min-height: 37px;
   }
-  .page-item input {
-    height: 20px;
-    width: 20px;
+  .page-item .page-select {
+    min-height: 44px;
   }
+}
+
+/* Maintain visible form boundaries and separate touch targets without changing the workspace layout. */
+.secondary, .search, input:not([type='checkbox'], [type='file']), select {
+  border-color: var(--control-line);
+}
+.search input:not([type='checkbox']) { border: 0; }
+.range-field { display: grid; gap: 4px; }
+.range-field .small-link, footer button, footer a, .text-btn { min-height: 24px; }
+.page-actions > .text-btn { padding-inline: 3px; }
+.doc-title > .row, .modal .line > :first-child { min-width: 0; }
+.modal h2 { overflow-wrap: anywhere; }
+label:not(.check, .page-select) > input, label > select { max-width: 100%; }
+@media (max-width: 620px), (pointer: coarse) {
+  .icon, .star { min-width: 44px; min-height: 44px; }
+  .toolbar button, .primary, .secondary, .check, .section-tabs button,
+  .suggestions button, .range-field .small-link, .text-btn, .page-select {
+    min-height: 44px;
+  }
+  footer button, footer a { min-height: 44px; }
+}
+@media (max-width: 370px) {
+  .top { grid-template-columns: minmax(0, 1fr) auto; }
+  .tabs { flex-wrap: wrap; }
+  .doc-title > .row { flex-wrap: wrap; }
+  .status { flex-wrap: wrap; }
+  .status > div { flex-basis: 100%; }
+  .flow { padding: 16px; }
 }

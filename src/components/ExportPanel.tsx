@@ -190,13 +190,15 @@ export function ExportPanel({ choose, run }: { choose: (id: string) => void; run
             </>
           )}
           {s.split !== 'every' && (
-            <label>
-              {s.split === 'groups' ? 'Groups separated by semicolons' : 'Pages to export'}
-              <input
-                placeholder={s.split === 'groups' ? '1-3; 4,6; 5' : 'All pages'}
-                value={s.ranges}
-                onChange={(e) => patch({ ranges: e.target.value })}
-              />
+            <div className="range-field">
+              <label>
+                {s.split === 'groups' ? 'Groups separated by semicolons' : 'Pages to export'}
+                <input
+                  placeholder={s.split === 'groups' ? '1-3; 4,6; 5' : 'All pages'}
+                  value={s.ranges}
+                  onChange={(e) => patch({ ranges: e.target.value })}
+                />
+              </label>
               {s.split === 'none' && (
                 <button
                   className="small-link"
@@ -210,7 +212,7 @@ export function ExportPanel({ choose, run }: { choose: (id: string) => void; run
                   Use selected pages
                 </button>
               )}
-            </label>
+            </div>
           )}
           {s.format === 'pdf' && (
             <label className="check">
