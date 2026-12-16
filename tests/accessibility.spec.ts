@@ -28,6 +28,28 @@ async function reflow(page: Page, width: number, height: number) {
 }
 
 test('keyboard navigation, editing, review and download have usable focus', async ({ page }) => {
+  // Arm interception before navigation, rather than racing subscription setup
+  // against the native file dialog triggered by the very next key press.
+  const keepInterception = () => {}
+  page.on('filechooser', keepInterception)
+  await page.addInitScript(() => {
+    const events: { type: string; target: string; trusted: boolean; active: boolean | null }[] = []
+    const record = (event: Event) => {
+      const el = event.target instanceof HTMLElement ? event.target : null
+      if (!el) return
+      if (event.type === 'keydown' && (event as KeyboardEvent).key !== 'Enter') return
+      if (event.type === 'click' && !el.closest('button,input[type=file]')) return
+      events.push({
+        type: event.type,
+        target: el.matches('input[type=file]') ? 'file input' : el.closest('button')?.textContent?.trim() || el.tagName,
+        trusted: event.isTrusted,
+        active: navigator.userActivation?.isActive ?? null,
+      })
+    }
+    window.addEventListener('keydown', record, true)
+    window.addEventListener('click', record, true)
+    Object.assign(window, { filekitPickerEvents: events })
+  })
   await page.goto('/')
   await page.getByRole('link', { name: 'Skip to content' }).focus()
   await page.keyboard.press('Enter')
@@ -41,9 +63,23 @@ test('keyboard navigation, editing, review and download have usable focus', asyn
   await expect(page.locator('main')).toBeFocused()
   const pick = button(page, 'Select files')
   await tabTo(page, pick)
-  const chooser = page.waitForEvent('filechooser')
-  await page.keyboard.press('Enter')
-  await (await chooser).setFiles(await fixture())
+  await expect(pick).toBeFocused()
+  try {
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser', { timeout: 12000 }),
+      pick.press('Enter'),
+    ])
+    expect(await chooser.element().getAttribute('type')).toBe('file')
+    await chooser.setFiles(await fixture())
+  } catch (error) {
+    // Synthetic test-only event diagnostics distinguish lost keyboard activation
+    // from a missed filechooser event. Do not log filenames or document bytes.
+    console.error('Keyboard picker event sequence:', await page.evaluate(() =>
+      (window as unknown as { filekitPickerEvents: unknown[] }).filekitPickerEvents))
+    throw error
+  } finally {
+    page.off('filechooser', keepInterception)
+  }
   await expect(page.locator('.page-item')).toHaveCount(2)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await tabTo(page, button(page, 'Page 2 from synthetic-pages.pdf'))

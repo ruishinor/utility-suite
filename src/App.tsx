@@ -203,9 +203,12 @@ export function App() {
     picker.current?.click()
   }
   function exportFiles() {
+    // Snapshot the current store at the command boundary, not a render closure.
+    // An input event may have updated the store immediately before activation.
+    const current = useSession.getState()
     void work(async (signal, progress) => {
       const result = await runJob(
-        { session: { pages: s.pages, sources: s.sources }, settings: s.settings, name: s.name },
+        { session: { pages: current.pages, sources: current.sources }, settings: current.settings, name: current.name },
         signal,
         progress,
       )
