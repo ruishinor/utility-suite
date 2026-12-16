@@ -235,3 +235,24 @@ test('workflow on images, custom ranges and keyboard editing', async ({ page }) 
   const entries = Object.values(unzipSync(await download(page)))
   expect((await PDFDocument.load(entries[1])).getPageCount()).toBe(2)
 })
+
+test('offline reordered and duplicated PDF retains distinct page geometries', async ({ page, context }) => {
+  await expect(button(page, 'Ready offline')).toBeVisible({ timeout: 25000 })
+  await context.setOffline(true)
+  await page.reload()
+  const doc = await PDFDocument.create()
+  doc.addPage([320, 480]).drawText('First page')
+  doc.addPage([500, 700]).drawText('Second page')
+  await input(page).setInputFiles({
+    name: 'synthetic-order.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(await doc.save()),
+  })
+  await page.getByLabel('Pages to export').fill('2,1,2')
+  await button(page, 'Review export').click()
+  await ready(page)
+  const output = await PDFDocument.load(await download(page))
+  expect(output.getPages().map((p) => [p.getWidth(), p.getHeight()])).toEqual([
+    [500, 700], [320, 480], [500, 700],
+  ])
+})

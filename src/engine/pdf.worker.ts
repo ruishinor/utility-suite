@@ -11,7 +11,7 @@ import { zipSync } from 'fflate'
 import create from '../../vendor/qpdf.mjs'
 import wasm from '../../vendor/qpdf.wasm?url'
 import type { Page, ProcessingJob, Settings, SourceFile } from '../model'
-import { dimensions } from '../model'
+import { dimensions, assertRasterBudget, RASTER_LIMIT_MESSAGE } from '../model'
 
 type Bytes = Uint8Array<ArrayBuffer>
 const asBytes = async (b: Blob) => new Uint8Array(await b.arrayBuffer())
@@ -40,6 +40,7 @@ async function imagePdf(source: SourceFile, remove: boolean) {
     const jpg = source.kind === 'jpeg'
     const header = new TextDecoder('latin1').decode(bytes.subarray(0, 65536))
     if (remove || source.kind === 'webp' || header.includes('Exif') || header.includes('eXIf')) {
+      assertRasterBudget(img.width, img.height)
       const canvas = new OffscreenCanvas(img.width, img.height)
       canvas.getContext('2d')!.drawImage(img, 0, 0)
       bytes = await asBytes(
@@ -154,7 +155,7 @@ self.onmessage = async (event: MessageEvent<ProcessingJob | { zip: Record<string
     } else self.postMessage(await assemble(input))
   } catch (e) {
     const message =
-      e instanceof Error && e.message.startsWith('The PDF engine')
+      e instanceof Error && (e.message.startsWith('The PDF engine') || e.message === RASTER_LIMIT_MESSAGE)
         ? e.message
         : 'Could not prepare this document. Check its format or try a smaller batch.'
     self.postMessage({ error: message })

@@ -29,6 +29,11 @@ export type Output = {
   unmet: boolean
   notes: string[]
 }
+export const RASTER_LIMIT_MESSAGE = 'This page needs too much memory. Reduce the output resolution.'
+export function assertRasterBudget(width: number, height: number) {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0 || width * height > 48e6)
+    throw Error(RASTER_LIMIT_MESSAGE)
+}
 export const uid = () => crypto.randomUUID()
 export const bytes = (size: number) =>
   size >= 1e6

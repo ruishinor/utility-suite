@@ -15,3 +15,7 @@ Keep document handling behind shared engines. Use the same operation for quick t
 3. Test keyboard, touch, light and dark themes, zoom, focus order, error messages and screen reader announcements. Include real mobile devices where available.
 4. Check exported samples with independent local tools such as `qpdf --check`, `pdfinfo`, `pdftotext` and `pdftoppm`. Compare page order, text presence, rotation, annotations, clipping and paper sizes with the source. Test both reachable and impossible size targets.
 5. Exercise cancellation and storage failures. Test encrypted, signed and form-bearing documents without sharing private files. Confirm no unsupported operation reports success.
+
+## Publication boundary
+
+This is a public product repository. Keep restricted research, internal architecture decisions, incident evidence and private document samples in access-restricted storage outside this checkout. Only publish approved product documentation, implementation, synthetic fixtures and necessary attribution. Do not put restricted material in commits, PRs, issues, CI logs, artifacts, screenshots, releases or deployment inputs. Before committing or publishing, run `npm run check:publication` and review staged content and build inputs; the path check is an advisory defense, not an access control or content classifier. Keep private material out of the checkout even when ignored.

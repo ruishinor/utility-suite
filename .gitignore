@@ -7,3 +7,12 @@ playwright-report/
 *.log
 .DS_Store
 public/pdfjs/
+
+# Defense in depth only; keep restricted material outside this checkout.
+/research/
+/private/
+/confidential/
+/internal/
+/docs/research/
+/docs/internal/
+/docs/private/
