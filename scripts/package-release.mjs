@@ -2,12 +2,20 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync, lstatSync, existsSync } from 'node:fs'
 import { zipSync, unzipSync } from 'fflate'
 import { buildInventory, serviceWorker, sha256 } from './release-build.mjs'
-import './check-dist.mjs'
 
 const git = args => execFileSync('git', args, { encoding: 'utf8' }).trim()
 if (git(['status', '--porcelain', '--untracked-files=normal']))
   throw Error('Release packaging requires a clean source checkout.')
 const commit = git(['rev-parse', 'HEAD'])
+// npm supplies its CLI path on each supported platform. A direct script invocation
+// cannot relabel a stale distribution or bypass the fresh build.
+const npm = process.env.npm_execpath
+if (!npm) throw Error('Run npm run release:package from a clean checkout.')
+for (const task of ['check:publication', 'build'])
+  execFileSync(process.execPath, [npm, 'run', task], { stdio: 'inherit' })
+if (git(['status', '--porcelain', '--untracked-files=normal']) || git(['rev-parse', 'HEAD']) !== commit)
+  throw Error('Source checkout changed during the build. Rebuild from a clean revision.')
+await import('./check-dist.mjs')
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
 const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'))
 if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version) ||

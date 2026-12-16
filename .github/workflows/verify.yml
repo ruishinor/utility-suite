@@ -19,8 +19,7 @@ jobs:
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
       - run: npm test
-      - run: npm run build
-      - run: node scripts/package-release.mjs
+      - run: npm run release:package
       - run: sudo apt-get update && sudo apt-get install -y qpdf poppler-utils
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run e2e
