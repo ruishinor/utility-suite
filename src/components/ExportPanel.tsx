@@ -30,7 +30,7 @@ export function ExportPanel({ choose, run }: { choose: (id: string) => void; run
     <aside className="panel export">
       <div className="line section-tabs">
         <button aria-pressed={!inspect} onClick={() => tab(false)}>
-          Export
+          Settings
         </button>
         <button aria-pressed={inspect} onClick={() => tab(true)}>
           Inspect
