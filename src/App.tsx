@@ -4,6 +4,7 @@ import {
   Sun,
   Moon,
   Monitor,
+  ChevronDown,
   Download,
   AppWindow,
   Grid2X2,
@@ -19,6 +20,7 @@ import { Home } from './components/Home'
 import { Workspace } from './components/Workspace'
 import { Workflows } from './components/Workflows'
 import { Modal } from './components/Modal'
+import { FAQ } from './components/FAQ'
 import { useSession } from './state/session'
 import { byId } from './tools'
 import { revokeDownloads } from './state/recipes'
@@ -33,7 +35,7 @@ type ColourPreset = 'slate' | 'burgundy'
 const modes = ['light', 'dark', 'system'] as const
 const presets = [
   ['slate', 'Slate & Blue'],
-  ['burgundy', 'Holf Burgundy'],
+  ['burgundy', 'Services Burgundy'],
 ] as const
 function route() {
   const hash = location.hash.slice(1)
@@ -66,6 +68,7 @@ export function App() {
   const previousView = useRef(view)
   const [theme, setTheme] = useState(readTheme)
   const [preset, setPreset] = useState(readPreset)
+  const [appearanceWarning, setAppearanceWarning] = useState(false)
   const [modal, setModal] = useState('')
   const [message, notify] = useState<Notice>()
   const [prompt, setPrompt] = useState<InstallEvent>()
@@ -90,14 +93,17 @@ export function App() {
     const system = window.matchMedia('(prefers-color-scheme: dark)')
     function updateChrome() {
       const dark = theme === 'dark' || (theme === 'system' && system.matches)
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#141c26' : '#f1f4f7')
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#101821' : '#f1f4f7')
     }
     updateChrome()
     system.addEventListener('change', updateChrome)
     try {
       localStorage.setItem('theme', theme)
       localStorage.setItem('colourPreset', preset)
-    } catch {}
+      setAppearanceWarning(false)
+    } catch {
+      setAppearanceWarning(true)
+    }
     return () => system.removeEventListener('change', updateChrome)
   }, [theme, preset])
   useEffect(() => {
@@ -296,8 +302,11 @@ export function App() {
           </nav>
           <div className="actions">
             <Menu.Root>
-              <Menu.Trigger className="icon" aria-label="Appearance">
-                <Theme size={20} />
+              <Menu.Trigger className="secondary appearance-trigger" aria-label="Appearance" title="Choose colour preset and light or dark mode">
+                <Theme size={17} aria-hidden="true" />
+                <span>Appearance</span>
+                <span className={'preset-swatch ' + preset} aria-hidden="true" />
+                <ChevronDown size={15} aria-hidden="true" />
               </Menu.Trigger>
               <Menu.Portal>
                 <Menu.Content className="menu" sideOffset={10} align="end">
@@ -305,7 +314,7 @@ export function App() {
                   <Menu.RadioGroup value={preset} aria-label="Colour preset" onValueChange={(value) => setPreset(value === 'burgundy' ? 'burgundy' : 'slate')}>
                     {presets.map(([value, name]) => (
                       <Menu.RadioItem key={value} value={value}>
-                        {name}
+                        <span className="preset-option"><span className={'preset-swatch ' + value} aria-hidden="true" />{name}</span>
                         <Menu.ItemIndicator><Check size={16} /></Menu.ItemIndicator>
                       </Menu.RadioItem>
                     ))}
@@ -320,12 +329,13 @@ export function App() {
                       </Menu.RadioItem>
                     ))}
                   </Menu.RadioGroup>
+                  {appearanceWarning && <Menu.Label className="menu-label appearance-warning">Browser storage unavailable. Changes are temporary.</Menu.Label>}
                 </Menu.Content>
               </Menu.Portal>
             </Menu.Root>
-            <button className="secondary install" onClick={() => setModal('install')}>
-              <Download size={17} />
-              Install app
+            <button className="secondary install" aria-label="Install app" title="Install app" onClick={() => setModal('install')}>
+              <Download size={17} aria-hidden="true" />
+              <span>Install app</span>
             </button>
           </div>
         </div>
@@ -361,18 +371,28 @@ export function App() {
       ) : (
         <Home go={go} choose={choose} pick={pick} />
       )}
-      <footer className="shell">
-        <button onClick={() => setModal('privacy')}>
-          <ShieldCheck size={16} />
-          Privacy &amp; local processing
-        </button>
-        <button onClick={() => { offline.refresh(); setModal('install') }}>
-          <WifiOff size={15} />
-          {offline.status === 'ready' ? 'Ready offline' : offline.status === 'unavailable' ? 'Offline unavailable' : 'Offline setup'}
-        </button>
-        <a href="https://github.com/ruishinor/utility-suite" target="_blank" rel="noreferrer">
-          Open source <ArrowRight size={15} />
-        </a>
+      <footer className="shell product-footer">
+        <div className="footer-utilities">
+          <button onClick={() => setModal('faq')}>FAQ</button>
+          <button onClick={() => setModal('privacy')}>
+            <ShieldCheck size={16} />
+            Privacy &amp; local processing
+          </button>
+          <button onClick={() => { offline.refresh(); setModal('install') }}>
+            <WifiOff size={15} />
+            {offline.status === 'ready' ? 'Ready offline' : offline.status === 'unavailable' ? 'Offline unavailable' : 'Offline setup'}
+          </button>
+          <a href="https://github.com/ruishinor/utility-suite" target="_blank" rel="noreferrer">
+            Open source <ArrowRight size={15} />
+          </a>
+        </div>
+        <div className="footer-product">
+          <p>A product by <a href="https://holf.services/" target="_blank" rel="noreferrer">Holf Services</a></p>
+          <div className="footer-links">
+            <a href="https://holf.services/en/simpleutility/" target="_blank" rel="noreferrer">More tools</a>
+            <a href="https://holf.services/en/contact/" target="_blank" rel="noreferrer">Get in touch <ArrowRight size={15} /></a>
+          </div>
+        </div>
       </footer>
       {drag && (
         <div className="drag-cover">
@@ -446,6 +466,11 @@ export function App() {
               Install FileKit
             </button>
           )}
+        </Modal>
+      )}
+      {modal === 'faq' && (
+        <Modal title="Frequently asked questions" close={() => setModal('')}>
+          <FAQ />
         </Modal>
       )}
       {modal === 'privacy' && (

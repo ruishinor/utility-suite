@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { Search, Star, Upload, ShieldCheck, X, ArrowRight } from 'lucide-react'
 import { Artwork } from './Art'
+import { ToolIcon } from './ToolIcon'
 import { matchTools } from '../tools'
 import { useSession } from '../state/session'
 export function Home({
@@ -77,8 +78,8 @@ export function Home({
         <div className="filters">
           <div className="tabs">
             {['All tools', 'PDF', 'Images', 'Favorites'].map((f) => (
-              <button key={f} aria-pressed={f === filter} onClick={() => setFilter(f)}>
-                {f === 'Favorites' && <Star size={16} />}
+              <button key={f} className={f === 'Favorites' ? 'favorites-tab' : undefined} aria-pressed={f === filter} onClick={() => setFilter(f)}>
+                {f === 'Favorites' && <Star size={16} fill="currentColor" aria-hidden="true" />}
                 {f}
               </button>
             ))}
@@ -109,9 +110,7 @@ export function Home({
             return (
               <article className="card" key={id}>
                 <button className="open-tool" onClick={() => choose(id)}>
-                  <span className={'tile' + (category === 'Images' ? ' image' : '')}>
-                    <Icon size={24} />
-                  </span>
+                  <ToolIcon id={id} category={category} icon={Icon} />
                   <h3>{title}</h3>
                   <p>{description}</p>
                 </button>
