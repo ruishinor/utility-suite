@@ -20,6 +20,7 @@ import { Home } from './components/Home'
 import { Workspace } from './components/Workspace'
 import { Workflows } from './components/Workflows'
 import { Modal } from './components/Modal'
+import { FAQ } from './components/FAQ'
 import { useSession } from './state/session'
 import { byId } from './tools'
 import { revokeDownloads } from './state/recipes'
@@ -34,7 +35,7 @@ type ColourPreset = 'slate' | 'burgundy'
 const modes = ['light', 'dark', 'system'] as const
 const presets = [
   ['slate', 'Slate & Blue'],
-  ['burgundy', 'Holf Burgundy'],
+  ['burgundy', 'Services Burgundy'],
 ] as const
 function route() {
   const hash = location.hash.slice(1)
@@ -370,18 +371,28 @@ export function App() {
       ) : (
         <Home go={go} choose={choose} pick={pick} />
       )}
-      <footer className="shell">
-        <button onClick={() => setModal('privacy')}>
-          <ShieldCheck size={16} />
-          Privacy &amp; local processing
-        </button>
-        <button onClick={() => { offline.refresh(); setModal('install') }}>
-          <WifiOff size={15} />
-          {offline.status === 'ready' ? 'Ready offline' : offline.status === 'unavailable' ? 'Offline unavailable' : 'Offline setup'}
-        </button>
-        <a href="https://github.com/ruishinor/utility-suite" target="_blank" rel="noreferrer">
-          Open source <ArrowRight size={15} />
-        </a>
+      <footer className="shell product-footer">
+        <div className="footer-utilities" aria-label="Product information">
+          <button onClick={() => setModal('faq')}>FAQ</button>
+          <button onClick={() => setModal('privacy')}>
+            <ShieldCheck size={16} />
+            Privacy &amp; local processing
+          </button>
+          <button onClick={() => { offline.refresh(); setModal('install') }}>
+            <WifiOff size={15} />
+            {offline.status === 'ready' ? 'Ready offline' : offline.status === 'unavailable' ? 'Offline unavailable' : 'Offline setup'}
+          </button>
+          <a href="https://github.com/ruishinor/utility-suite" target="_blank" rel="noreferrer">
+            Open source <ArrowRight size={15} />
+          </a>
+        </div>
+        <div className="footer-product">
+          <p>A product by <a href="https://holf.services/" target="_blank" rel="noreferrer">Holf Services</a></p>
+          <div className="footer-links">
+            <a href="https://holf.services/en/simpleutility/" target="_blank" rel="noreferrer">More tools</a>
+            <a href="https://holf.services/en/contact/" target="_blank" rel="noreferrer">Get in touch <ArrowRight size={15} /></a>
+          </div>
+        </div>
       </footer>
       {drag && (
         <div className="drag-cover">
@@ -455,6 +466,11 @@ export function App() {
               Install FileKit
             </button>
           )}
+        </Modal>
+      )}
+      {modal === 'faq' && (
+        <Modal title="Frequently asked questions" close={() => setModal('')}>
+          <FAQ />
         </Modal>
       )}
       {modal === 'privacy' && (

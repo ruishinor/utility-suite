@@ -113,7 +113,7 @@ test('denied local storage and IndexedDB do not prevent local workflow use', asy
   })
   await page.goto('/')
   await button(page, 'Appearance').click()
-  await page.getByRole('menuitemradio', { name: 'Holf Burgundy' }).click()
+  await page.getByRole('menuitemradio', { name: 'Services Burgundy' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-preset', 'burgundy')
   await button(page, 'Appearance').click()
   await expect(page.getByText('Browser storage unavailable. Changes are temporary.')).toBeVisible()

@@ -4,9 +4,11 @@ Free PDF and image tools for a browser. Select files, paste a screenshot or drop
 
 FileKit runs locally with no accounts, uploads, ads, analytics, server conversion or third-party runtime requests. It is a working project name. Brand and domain availability have not been verified.
 
+A product by [Holf Services](https://holf.services/). See [SimpleUtility](https://holf.services/en/simpleutility/) for other tools, or [get in touch](https://holf.services/en/contact/) with questions and feedback. The app includes an FAQ covering local processing, supported formats, offline use, compression limits and saved preferences.
+
 ## Appearance
 
-Use the Appearance menu to choose Slate & Blue (default) or Holf Burgundy, separately from System, Light or Dark mode. Preferences are saved locally when browser storage is available. Existing valid light/dark preferences are retained.
+Use the Appearance menu to choose Slate & Blue (default) or Services Burgundy, separately from System, Light or Dark mode. Preferences are saved locally when browser storage is available. Existing valid light/dark preferences are retained.
 
 ## What you can do
 
